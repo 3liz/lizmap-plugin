@@ -399,6 +399,10 @@ class LayerTreeManager(LizmapProtocol):
                 self.dlg.cbExternalWms.setChecked(False)
             self.external_wms_toggled()
 
+            self.dlg.cbExcludeFromSingleWMS.setEnabled(
+                self.dlg.checkbox_wms_single_request_all_layers.isChecked()
+            )
+
             layer = self._current_selected_layer()  # It can be a layer or a group
 
             # Disable popup configuration for groups and raster

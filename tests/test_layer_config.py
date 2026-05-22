@@ -204,6 +204,13 @@ def test_write_popup_source():
     assert cfg["popupSource"] == "lizmap"
 
 
+def test_write_exclude_from_single_wms():
+    """The exclusion from the single WMS is only written since Lizmap Web Client 3.11."""
+    config = LayerConfig(excludeFromSingleWMS=True)
+    assert "excludeFromSingleWMS" not in config.to_cfg(LwcVersions.Lizmap_3_10)
+    assert config.to_cfg(LwcVersions.Lizmap_3_11)["excludeFromSingleWMS"] == "True"
+
+
 def test_write_version_range():
     """An option can be written only for a range of Lizmap Web Client target versions."""
 

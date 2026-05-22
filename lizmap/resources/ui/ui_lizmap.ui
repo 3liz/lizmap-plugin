@@ -2306,6 +2306,16 @@ This is different to the map maximum extent (defined in QGIS project properties,
                           </layout>
                          </item>
                          <item>
+                          <widget class="QCheckBox" name="cbExcludeFromSingleWMS">
+                           <property name="toolTip">
+                            <string>Request this layer individually instead of including it in the single WMS request. Only available when &quot;Load layers as single WMS layer&quot; is enabled.</string>
+                           </property>
+                           <property name="text">
+                            <string>Exclude this layer from the single WMS request</string>
+                           </property>
+                          </widget>
+                         </item>
+                         <item>
                           <widget class="QCheckBox" name="cbSingleTile">
                            <property name="toolTip">
                             <string>If Lizmap must call this layer as a single tile. This is incompatible with server tile cache.</string>
@@ -6262,6 +6272,7 @@ This is different to the map maximum extent (defined in QGIS project properties,
   <tabstop>liImageFormat</tabstop>
   <tabstop>inClientCacheExpiration</tabstop>
   <tabstop>cbExternalWms</tabstop>
+  <tabstop>cbExcludeFromSingleWMS</tabstop>
   <tabstop>cbSingleTile</tabstop>
   <tabstop>checkbox_server_cache</tabstop>
   <tabstop>inCacheExpiration</tabstop>

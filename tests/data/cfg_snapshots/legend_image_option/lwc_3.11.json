@@ -8,6 +8,7 @@
             "clientCacheExpiration": 300,
             "crs": "EPSG:4326",
             "displayInLegend": "True",
+            "excludeFromSingleWMS": "False",
             "extent": [
                 0,
                 0,
@@ -43,6 +44,7 @@
             "clientCacheExpiration": 300,
             "crs": "EPSG:4326",
             "displayInLegend": "True",
+            "excludeFromSingleWMS": "False",
             "extent": [
                 0,
                 0,
@@ -82,6 +84,7 @@
             "clientCacheExpiration": 300,
             "crs": "EPSG:4326",
             "displayInLegend": "True",
+            "excludeFromSingleWMS": "False",
             "extent": [
                 0,
                 0,

@@ -135,6 +135,7 @@ class LayerConfig:
     metatileSize: str = option("")
     clientCacheExpiration: int = option(300)
     externalWmsToggle: bool = option(False)
+    excludeFromSingleWMS: bool = option(False, min_version=LwcVersions.Lizmap_3_11)
     sourceRepository: str = option("")
     sourceProject: str = option("")
 

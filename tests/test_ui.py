@@ -769,6 +769,32 @@ class TestUiLizmapDialog(TestCase):
         lizmap.dlg.checkbox_wms_single_request_all_layers.setChecked(False)
         self.assertFalse(lizmap.dlg.checkbox_exclude_basemaps_from_single_wms.isEnabled())
 
+    def test_exclude_layer_from_single_wms(self, data: Path):
+        """Test the per-layer exclusion, only available with the single WMS and a selected layer."""
+        # Other tests leave their layers in the project
+        QgsProject.instance().clear()
+        lizmap = self._setup_empty_project(data)
+        single_wms = lizmap.dlg.checkbox_wms_single_request_all_layers
+        exclude = lizmap.dlg.cbExcludeFromSingleWMS
+
+        single_wms.setChecked(True)
+        self.assertFalse(exclude.isEnabled())
+
+        single_wms.setChecked(False)
+        lizmap.dlg.layer_tree.setCurrentItem(lizmap.dlg.layer_tree.topLevelItem(0))
+        self.assertFalse(exclude.isEnabled())
+
+        single_wms.setChecked(True)
+        self.assertTrue(exclude.isEnabled())
+        exclude.setChecked(True)
+
+        # The choice is kept when the single WMS is disabled
+        single_wms.setChecked(False)
+        self.assertFalse(exclude.isEnabled())
+
+        output = lizmap.project_config_file(LwcVersions.latest(), check_server=False, ignore_error=True)
+        self.assertEqual("True", output["layers"]["lines"]["excludeFromSingleWMS"])
+
     def test_group_popup_by_layer(self, data: Path):
         """Test group popup by layer UI settings."""
         lizmap = self._setup_empty_project(data)
