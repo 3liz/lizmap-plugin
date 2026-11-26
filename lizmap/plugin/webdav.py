@@ -371,7 +371,7 @@ class WebDavManager(LizmapProtocol):
         self.dlg.refresh_helper_target_version(self.lwc_version)
 
         def disable_upload_panel():
-            self.dlg.mOptionsListWidget.item(Panels.Upload).setHidden(True)
+            self.dlg.set_panel_visible(Panels.Upload, False)
             if self.dlg.mOptionsListWidget.currentRow() == Panels.Upload:
                 self.dlg.mOptionsListWidget.setCurrentRow(Panels.Information)
 
@@ -398,7 +398,6 @@ class WebDavManager(LizmapProtocol):
             self.dlg.button_upload_action.setVisible(True)
             self.dlg.button_upload_media.setVisible(True)
             self.dlg.button_create_media_remote.setVisible(True)
-            self.dlg.mOptionsListWidget.item(Panels.Upload).setHidden(False)
 
             # The synchronisation replaces the previous widgets if the WebDAV module supports it.
             # The previous widgets are kept for the servers without the WebDAV module 1.3: Lizmap Web Client
@@ -408,6 +407,7 @@ class WebDavManager(LizmapProtocol):
             self.sync_panel.setVisible(True)
             self.sync_panel.set_sync_available(sync)
             self.dlg.scrollArea_16.setVisible(not sync)
+            self.dlg.set_panel_visible(Panels.Upload, True)
         else:
             self.sync_panel.setVisible(False)
             self.dlg.scrollArea_16.setVisible(True)
