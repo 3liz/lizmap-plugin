@@ -4,6 +4,7 @@
 
 * Upload - Synchronise the project directory and the shared media with the server, with the Lizmap WebDAV module 1.3
 * Upload - Create a Lizmap repository from the plugin, with Lizmap Web Client 3.10
+* Add a search bar to find a setting in all panels, reusing the QGIS search from the layer properties
 
 ## 5.2.0 - 2026-11-25
 
