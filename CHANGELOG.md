@@ -4,6 +4,7 @@
 
 * Upload - Synchronise the project directory and the shared media with the server, with the Lizmap WebDAV module 1.3
 * Upload - Create a Lizmap repository from the plugin, with Lizmap Web Client 3.10
+* Lizmap Web Client 3.7 is now the minimum version supported
 
 ## 5.2.0 - 2026-11-25
 

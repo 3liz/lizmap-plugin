@@ -321,7 +321,7 @@ class ConfigFileManager(LizmapProtocol):
                 self.project.layerTreeRoot(),
                 GroupNames.BaseLayers,
             )
-            if qgis_group and self.lwc_version >= LwcVersions.Lizmap_3_7:
+            if qgis_group:
                 self.disable_legacy_empty_base_layer()
 
         if self.version_checker:
@@ -354,6 +354,27 @@ class ConfigFileManager(LizmapProtocol):
                     stop_process,
                 )
             )
+            return False
+
+        # The CFG file can not be written for a Lizmap Web Client version older than the oldest supported one
+        server_version = self.dlg.current_lwc_version_too_old()
+        if server_version:
+            title = tr("Lizmap Web Client version not supported")
+            message = "{}<br><br>{}<br><br><br>{}".format(
+                tr(
+                    "The version {version} of Lizmap Web Client on the server is not supported anymore by "
+                    "this version of the plugin. The minimum version is {minimum}."
+                ).format(version=server_version, minimum=LwcVersions.oldest().value),
+                tr(
+                    "Either upgrade Lizmap Web Client on the server, or use the version 5.2 of the plugin, "
+                    "the last one supporting older versions."
+                ),
+                stop_process,
+            )
+            self.dlg.log_panel.append(title, style=Html.H2)
+            self.dlg.log_panel.append(message)
+            if with_gui:
+                QMessageBox.critical(self.dlg, title, message, QMessageBox.StandardButton.Ok)
             return False
 
         if not self.is_dev_version and not self.server_manager.check_lwc_version(lwc_version.value):
