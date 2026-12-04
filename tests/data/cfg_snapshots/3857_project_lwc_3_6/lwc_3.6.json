@@ -1,0 +1,85 @@
+{
+    "layers": {
+        "lines": {
+            "abstract": "",
+            "baseLayer": "False",
+            "cached": "False",
+            "children_lizmap_features_table": false,
+            "clientCacheExpiration": 300,
+            "crs": "EPSG:4326",
+            "displayInLegend": "True",
+            "extent": [
+                3.854,
+                43.5786,
+                3.897,
+                43.622
+            ],
+            "geometryType": "line",
+            "groupAsLayer": "False",
+            "group_visibility": [],
+            "id": "lines_35c67d88_ff92_4111_8512_c0dd33c97066",
+            "imageFormat": "image/png",
+            "legend_image_option": "hide_at_startup",
+            "link": "",
+            "maxScale": 1000000000000,
+            "minScale": 1,
+            "name": "lines",
+            "popup": "False",
+            "popupDisplayChildren": "False",
+            "popupMaxFeatures": 10,
+            "popupSource": "auto",
+            "popupTemplate": "",
+            "popup_allow_download": true,
+            "singleTile": "True",
+            "title": "lines",
+            "toggled": "False",
+            "type": "layer"
+        }
+    },
+    "metadata": {
+        "instance_target_url": null,
+        "lizmap_web_client_target_status": "Unknown",
+        "lizmap_web_client_target_version": 30600
+    },
+    "options": {
+        "allowedGroups": "",
+        "automatic_permalink": false,
+        "bbox": [
+            "412246.77629178297",
+            "5389910.181816792",
+            "453397.5960527366",
+            "5417930.733222248"
+        ],
+        "datavizLocation": "dock",
+        "fixed_scale_overview_map": true,
+        "geolocationPrecision": "True",
+        "hide_numeric_scale_value": true,
+        "initialExtent": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+        ],
+        "lineTolerance": 10,
+        "mapScales": [
+            1000,
+            5000,
+            10000,
+            500000
+        ],
+        "maxScale": 500000,
+        "minScale": 1000,
+        "panoramaxLocation": "dock",
+        "pointTolerance": 25,
+        "polygonTolerance": 5,
+        "popupLocation": "dock",
+        "projection": {
+            "ref": "EPSG:3857"
+        },
+        "tmAnimationFrameLength": 1000,
+        "tmTimeFrameSize": 10,
+        "tmTimeFrameType": "seconds",
+        "use_native_zoom_levels": false
+    },
+    "warnings": {}
+}
