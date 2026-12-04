@@ -63,12 +63,6 @@ class BaseEditionDialog(QDialog):
         self.primary_key_valid = None
 
         self.lwc_versions = OrderedDict()
-        self.lwc_versions[LwcVersions.Lizmap_3_1] = []
-        self.lwc_versions[LwcVersions.Lizmap_3_2] = []
-        self.lwc_versions[LwcVersions.Lizmap_3_3] = []
-        self.lwc_versions[LwcVersions.Lizmap_3_4] = []
-        self.lwc_versions[LwcVersions.Lizmap_3_5] = []
-        self.lwc_versions[LwcVersions.Lizmap_3_6] = []
         self.lwc_versions[LwcVersions.Lizmap_3_7] = []
         self.lwc_versions[LwcVersions.Lizmap_3_8] = []
         self.lwc_versions[LwcVersions.Lizmap_3_9] = []

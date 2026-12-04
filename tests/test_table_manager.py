@@ -16,7 +16,6 @@ from qgis.PyQt.QtWidgets import (
 from lizmap.definitions.atlas import AtlasDefinitions
 from lizmap.definitions.attribute_table import AttributeTableDefinitions
 from lizmap.definitions.dataviz import DatavizDefinitions
-from lizmap.definitions.definitions import LwcVersions
 from lizmap.definitions.edition import EditionDefinitions
 from lizmap.definitions.filter_by_form import FilterByFormDefinitions
 from lizmap.definitions.filter_by_login import FilterByLoginDefinitions
@@ -177,32 +176,7 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 0)
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 2)
-        data = table_manager.to_json(version=LwcVersions.Lizmap_3_6)
-
-        expected = {
-            "0": {
-                "layerId": layer.id(),
-                "provider": "ogr",  # Added automatically on the fly
-                "title": "Line filtering",
-                "type": "text",
-                "field": "name",
-                "format": "checkboxes",
-                "order": 0,
-            },
-            "1": {
-                "layerId": layer.id(),
-                "provider": "ogr",  # Added automatically on the fly
-                "title": "Line filtering",
-                "type": "numeric",
-                "field": "id",
-                "format": "checkboxes",
-                "order": 1,
-            },
-        }
-        self.assertDictEqual(data, expected)
-
-        # Version >= 3.7
-        data = table_manager.to_json(version=LwcVersions.Lizmap_3_7)
+        data = table_manager.to_json()
 
         expected = {
             "0": {
@@ -229,7 +203,7 @@ class TestTableManager(TestCase):
         self.assertDictEqual({}, table_manager.wfs_fields_used())
 
     def test_form_filter_3_7(self, layer: QgsVectorLayer):
-        """Test to write to 3.6 format."""
+        """Test the start and end fields of the form filter."""
         table_manager = TableManager(
             None, FilterByFormDefinitions(), None, QTableWidget(), None, None, None, None
         )
@@ -253,25 +227,7 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 0)
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
-        data = table_manager.to_json(version=LwcVersions.Lizmap_3_6)
-
-        expected = {
-            "0": {
-                "layerId": layer.id(),
-                "provider": "ogr",
-                "title": "Line filtering",
-                "type": "numeric",
-                "field": "id",
-                # Not used, but we keep it in memory, more convenient if the end user has just temporary changed its
-                # LWC version
-                "end_field": "id",
-                "format": "checkboxes",
-                "order": 0,
-            }
-        }
-        self.assertDictEqual(data, expected)
-
-        data = table_manager.to_json(version=LwcVersions.Lizmap_3_7)
+        data = table_manager.to_json()
         expected = {
             "0": {
                 "layerId": layer.id(),
@@ -301,7 +257,7 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 0)
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
 
         expected = {
             "lines": {
@@ -361,7 +317,7 @@ class TestTableManager(TestCase):
         table_manager.load_qgis_layouts(cfg)
         self.assertEqual(table_manager.table.rowCount(), 4)
 
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         expected = {
             "config": {},
             "list": [
@@ -462,7 +418,7 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 4)
 
         # Export and verify the order matches the config order, not QGIS order
-        data_output = table_manager.to_json(LwcVersions.latest())
+        data_output = table_manager.to_json()
 
         # The list should be in the order: Cadastre, Local planning, A4 Landscape, Economy
         # Economy should be at the end because it wasn't in the config
@@ -640,8 +596,8 @@ class TestTableManager(TestCase):
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
 
-        # To Lizmap 3.4
-        data = table_manager.to_json(version=LwcVersions.Lizmap_3_4)
+        # To the current format, with the traces
+        data = table_manager.to_json()
         expected = {
             "0": {
                 "title": "My graph",
@@ -678,35 +634,6 @@ class TestTableManager(TestCase):
         self.assertDictEqual(data, expected)
         for exp, got in zip(expected_traces, data_traces):
             self.assertDictEqual(exp, got)
-
-        # To Lizmap 3.3
-        data = table_manager.to_json(version=LwcVersions.Lizmap_3_3)
-        expected = {
-            "0": {
-                "title": "My graph",
-                "title_popup": "My filtered plot",
-                "type": "scatter",
-                "x_field": "id",
-                "aggregation": "sum",
-                "display_legend": "True",
-                "y_field": "name",
-                "color": "#00aaff",
-                "colorfield": "",
-                # 'y2_field': 'name',
-                # 'color2': '#ffaa00',
-                # 'colorfield2': '',
-                "stacked": "False",
-                "horizontal": "False",
-                "trigger_filter": True,
-                "popup_display_child_plot": "False",
-                "only_show_child": "True",
-                "display_when_layer_visible": "False",
-                "layerId": layer.id(),
-                "uuid": data["0"]["uuid"],
-                "order": 0,
-            }
-        }
-        self.assertDictEqual(data, expected)
 
         self.assertDictEqual({layer.id(): ["id", "name"]}, table_manager.wfs_fields_used())
 
@@ -794,8 +721,8 @@ class TestTableManager(TestCase):
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
 
-        # To Lizmap 3.4
-        data = table_manager.to_json(version=LwcVersions.Lizmap_3_4)
+        # To the current format, with the traces
+        data = table_manager.to_json()
         expected = {
             "0": {
                 "title": "My graph",
@@ -831,34 +758,6 @@ class TestTableManager(TestCase):
         self.assertDictEqual(data, expected)
         for exp, got in zip(expected_traces, data_traces):
             self.assertDictEqual(exp, got)
-
-        # To Lizmap 3.3
-        data = table_manager.to_json(version=LwcVersions.Lizmap_3_3)
-        expected = {
-            "0": {
-                "title": "My graph",
-                "type": "scatter",
-                "x_field": "id",
-                "aggregation": "sum",
-                "display_legend": "True",
-                "y_field": "name",
-                "color": "#00aaff",
-                "colorfield": "",
-                "y2_field": "name",
-                "color2": "#ffaa00",
-                "colorfield2": "",
-                "stacked": "False",
-                "horizontal": "False",
-                "popup_display_child_plot": "False",
-                "trigger_filter": True,
-                "only_show_child": "True",
-                "display_when_layer_visible": "False",
-                "layerId": layer.id(),
-                "order": 0,
-            }
-        }
-        del data["0"]["uuid"]
-        self.assertDictEqual(data, expected)
 
         self.assertDictEqual(
             {
@@ -898,7 +797,7 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 0)
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
 
         expected = {
             "0": {
@@ -1055,7 +954,7 @@ class TestTableManager(TestCase):
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
 
-        output = table_manager.to_json(LwcVersions.latest())
+        output = table_manager.to_json()
         # Global widget are not defined in this test
         json["config"] = {}
         json["layers"][0]["use_centroid"] = False  # Default value
@@ -1084,7 +983,7 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 0)
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         json["lines"].pop("colorGeom")
         self.assertDictEqual(data, json)
 
@@ -1111,7 +1010,7 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 0)
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
 
         # Automatically added, so we add it manually for the comparaison
         json["lines"]["custom_config"] = "False"
@@ -1155,7 +1054,7 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 0)
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
 
         # Automatically added, so we add it manually for the comparaison
         json["lines"]["custom_config"] = "False"
@@ -1193,7 +1092,7 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 0)
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
 
         # Automatically added, so we add it manually for the comparaison
         json["lines"]["custom_config"] = "False"
@@ -1227,7 +1126,7 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 0)
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
 
         # Automatically added, so we add it manually for the comparaison
         json["lines"]["custom_config"] = "False"
@@ -1258,7 +1157,7 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 0)
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         expected = {
             "lines": {
                 "startAttribute": "id",
@@ -1276,7 +1175,7 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 0)
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         self.assertDictEqual(data, expected)
 
         table_manager.truncate()
@@ -1294,7 +1193,7 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 0)
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         self.assertDictEqual(data, json)
 
         self.assertDictEqual({layer.id(): ["id"]}, table_manager.wfs_fields_used())
@@ -1354,7 +1253,7 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 0)
         table_manager.from_json(copy.deepcopy(json))
         self.assertEqual(table_manager.table.rowCount(), 1)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         json = {
             "lines": {
                 "layerId": layer.id(),
@@ -1450,7 +1349,7 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 0)
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 2)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
 
         expected = {
             "lines_2": {
@@ -1501,7 +1400,7 @@ class TestTableManager(TestCase):
         json = {"layers": [layer_1]}
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
-        data = table_manager.to_json(version=LwcVersions.Lizmap_3_6)
+        data = table_manager.to_json()
 
         expected = {
             "atlasLayer": "ID_WHICH_DOES_NOT_EXIST",
@@ -1552,7 +1451,7 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 0)
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         self.assertDictEqual(data, json)
 
         # QGIS notify layer has been deleted
@@ -1561,7 +1460,7 @@ class TestTableManager(TestCase):
         table_manager.layers_has_been_deleted([layer.id()])
         self.assertEqual(table_manager.table.rowCount(), 0)
 
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         self.assertDictEqual(data, {"layers": []})
 
         # We add 2 layers
@@ -1580,7 +1479,7 @@ class TestTableManager(TestCase):
         # noinspection PyProtectedMember
         self.assertDictEqual({"layer": [layer.id(), layer.id()]}, table_manager._primary_keys())
 
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         self.assertDictEqual(data, {"layers": [layer_1, layer_2]})
 
         # We select second row and we move up
@@ -1588,24 +1487,24 @@ class TestTableManager(TestCase):
         table_manager.move_layer_up()
 
         # Export and check order
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         self.assertDictEqual(data, {"layers": [layer_2, layer_1]})
 
         # We select first row and we move up
         table.setCurrentCell(0, 0)
         table_manager.move_layer_up()
         # Nothing happen, we are on top
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         self.assertDictEqual(data, {"layers": [layer_2, layer_1]})
 
         table_manager.move_layer_down()
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         self.assertDictEqual(data, {"layers": [layer_1, layer_2]})
 
         # We select first row and we remove it
         table.setCurrentCell(0, 0)
         table_manager.remove_selection()
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         self.assertDictEqual(data, {"layers": [layer_2]})
 
         table_manager.truncate()
@@ -1640,19 +1539,19 @@ class TestTableManager(TestCase):
         self.assertEqual(table_manager.table.rowCount(), 2)
 
         # The rows are displayed in their insertion order for now
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         self.assertDictEqual(data, {"layers": [layer_1, layer_2]})
 
         column = table_manager.keys.index("sortField")
 
         # First click on the header sorts ascending: "id" before "name"
         table_manager.sort_by_column(column)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         self.assertDictEqual(data, {"layers": [layer_2, layer_1]})
 
         # Second click on the same header toggles to descending
         table_manager.sort_by_column(column)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         self.assertDictEqual(data, {"layers": [layer_1, layer_2]})
 
         # The header sort indicator points to the sorted column
@@ -1662,7 +1561,7 @@ class TestTableManager(TestCase):
         table.setCurrentCell(1, 0)
         table_manager.move_layer_up()
         self.assertEqual(table.horizontalHeader().sortIndicatorSection(), -1)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         self.assertDictEqual(data, {"layers": [layer_2, layer_1]})
 
     def test_sort_by_spinbox_column(self, layer: QgsVectorLayer):
@@ -1693,11 +1592,11 @@ class TestTableManager(TestCase):
 
         # As text, "10" would be before "2"
         table_manager.sort_by_column(column)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         self.assertDictEqual(data, {"layers": [layer_2, layer_10, layer_30]})
 
         table_manager.sort_by_column(column)
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         self.assertDictEqual(data, {"layers": [layer_30, layer_10, layer_2]})
 
     def test_atlas_missing_json_parameter(self, layer: QgsVectorLayer):
@@ -1770,7 +1669,7 @@ class TestTableManager(TestCase):
         table_manager.from_json(json)
         self.assertEqual(table_manager.table.rowCount(), 1)
 
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
         expected = {
             "layers": [
                 {
@@ -1790,7 +1689,7 @@ class TestTableManager(TestCase):
         self.assertDictEqual(data, expected)
 
         definitions._use_single_row = True
-        data = table_manager.to_json(LwcVersions.latest())
+        data = table_manager.to_json()
 
         expected = {
             "atlasEnabled": "True",  # Hard coded for Lizmap 3.3

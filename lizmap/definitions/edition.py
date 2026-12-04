@@ -37,7 +37,6 @@ class EditionDefinitions(BaseDefinitions):
             "header": tr("Allow feature without geometry"),
             "default": False,
             "tooltip": tr("If a feature can be geometry less."),
-            "version": LwcVersions.Lizmap_3_3,
         }
         self._layer_config["modifyAttribute"] = {
             "type": InputType.CheckBox,
@@ -71,28 +70,24 @@ class EditionDefinitions(BaseDefinitions):
             "header": tr("Layers"),
             "default": "",
             "tooltip": tr("List of layers to snap on."),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["snap_vertices"] = {
             "type": InputType.CheckBox,
             "header": tr("Node"),
             "default": False,
             "tooltip": tr("If we should snap on vertices."),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["snap_segments"] = {
             "type": InputType.CheckBox,
             "header": tr("Segments"),
             "default": False,
             "tooltip": tr("If we should snap on segments."),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["snap_intersections"] = {
             "type": InputType.CheckBox,
             "header": tr("Intersections"),
             "default": False,
             "tooltip": tr("If we should snap on intersections."),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["snap_vertices_tolerance"] = {
             "type": InputType.SpinBox,
@@ -100,7 +95,6 @@ class EditionDefinitions(BaseDefinitions):
             "default": 10,
             "unit": " px",
             "tooltip": tr("Snapping tolerance for vertices."),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["snap_segments_tolerance"] = {
             "type": InputType.SpinBox,
@@ -108,7 +102,6 @@ class EditionDefinitions(BaseDefinitions):
             "default": 10,
             "unit": " px",
             "tooltip": tr("Snapping tolerance for segments."),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["snap_intersections_tolerance"] = {
             "type": InputType.SpinBox,
@@ -116,7 +109,6 @@ class EditionDefinitions(BaseDefinitions):
             "default": 10,
             "unit": " px",
             "tooltip": tr("Snapping tolerance for intersections."),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["snap_on_start"] = {
             "type": InputType.CheckBox,
@@ -131,7 +123,6 @@ class EditionDefinitions(BaseDefinitions):
             "default": layer_provider,
             "header": tr("Provider name"),
             "tooltip": tr("Provider name, read only field."),
-            "version": LwcVersions.Lizmap_3_3,
             "visible": False,
         }
 

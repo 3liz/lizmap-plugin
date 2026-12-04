@@ -3,7 +3,6 @@
 from enum import Enum, unique
 
 from lizmap.definitions.base import BaseDefinitions, InputType
-from lizmap.definitions.definitions import LwcVersions
 from lizmap.toolbelt.i18n import tr
 
 __copyright__ = "Copyright 2020, 3Liz"
@@ -66,7 +65,6 @@ class TimeManagerDefinitions(BaseDefinitions):
             "header": tr("End"),
             "default": "",
             "tooltip": tr("Field with the end date/time."),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["attributeResolution"] = {
             "type": InputType.List,
@@ -74,7 +72,6 @@ class TimeManagerDefinitions(BaseDefinitions):
             "items": TimeUnits,
             "default": TimeUnits.Years,
             "tooltip": tr("Date/time resolution of the chosen attribute(s)."),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["min_timestamp"] = {
             "type": InputType.Text,
@@ -82,7 +79,6 @@ class TimeManagerDefinitions(BaseDefinitions):
             "default": "",
             "tooltip": tr("The minimum value from the data. Read only field."),
             "read_only": True,
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["max_timestamp"] = {
             "type": InputType.Text,
@@ -90,7 +86,6 @@ class TimeManagerDefinitions(BaseDefinitions):
             "default": "",
             "tooltip": tr("The maximum value from the data. Read only field."),
             "read_only": True,
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._general_config["inTimeFrameSize"] = {
             "type": InputType.SpinBox,
