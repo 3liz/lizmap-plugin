@@ -37,7 +37,5 @@ class ModelItem(TypedDict):
     children: NotRequired[str]
     parent: NotRequired[str]
     comment: NotRequired[str]
-    max_version: NotRequired[str]
-    min_version: NotRequired[str]
     exclusive: NotRequired[bool]
     _api: NotRequired[bool]

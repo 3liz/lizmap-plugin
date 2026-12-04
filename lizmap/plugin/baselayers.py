@@ -88,15 +88,8 @@ class BaseLayersManager(LizmapProtocol):
         self.base_layer_widget_list.update(self.crs_3857_base_layers_list)
 
     def check_visibility_crs_3857(self):
-        version = self.current_lwc_version()
-        if version is None:
-            raise AssertionError("Current Lizmap Web Client is unknown")
-
-        check_visibility_crs_3857(
-            self.dlg,
-            self.crs_3857_base_layers_list,
-            self.lwc_version,
-        )
+        """Display the warning about the deprecated base layers checkboxes."""
+        check_visibility_crs_3857(self.dlg, self.crs_3857_base_layers_list)
 
     def on_baselayer_checkbox_change(self):
         blist = on_baselayer_checkbox_change(self.dlg, self.layerList, self.base_layer_widget_list)
@@ -152,9 +145,7 @@ class BaseLayersManager(LizmapProtocol):
 
     def disable_legacy_empty_base_layer(self):
         """Legacy checkbox until it's removed."""
-        # We suppose we are in LWC >= 3.7 otherwise the button is blue
-        if self.lwc_version >= LwcVersions.Lizmap_3_7:
-            self.dlg.cbAddEmptyBaselayer.setChecked(False)
+        self.dlg.cbAddEmptyBaselayer.setChecked(False)
 
     def add_group_hidden(self):
         """Add the hidden group."""
@@ -173,10 +164,7 @@ class BaseLayersManager(LizmapProtocol):
 
     def add_group_overview(self):
         """Add the overview group."""
-        label = "overview"
-        if self.lwc_version < LwcVersions.Lizmap_3_7:
-            label = "Overview"
-        self._add_group_legend(label, exclusive=False)
+        self._add_group_legend("overview", exclusive=False)
 
     def _add_group_legend(
         self,
@@ -360,47 +348,36 @@ def set_startup_baselayer_from_config(dlg: LizmapDialog):
         logger.error(traceback.format_exc())
 
 
-def check_visibility_crs_3857(
-    dlg: LizmapDialog,
-    crs_3857_base_layers_list: dict,
-    current_version: LwcVersions,
-):
-    """Check if we display the warning about scales.
+def check_visibility_crs_3857(dlg: LizmapDialog, crs_3857_base_layers_list: dict):
+    """Display the warning about the deprecated base layers checkboxes.
 
     These checkboxes are deprecated starting from Lizmap Web Client 3.7.
+
+    :param dlg: The plugin dialog.
+    :param crs_3857_base_layers_list: The checkboxes of the base layers in EPSG:3857.
     """
     visible = False
     for item in crs_3857_base_layers_list.values():
         if item.isChecked():
             visible = True
 
-    if current_version >= LwcVersions.Lizmap_3_7:
-        # We start showing some deprecated warnings if needed
-        dlg.warning_base_layer_deprecated.setVisible(True)
+    dlg.warning_base_layer_deprecated.setVisible(True)
 
-        if visible:
-            # At least one checkbox was used, we still need to enable widgets
-            dlg.gb_externalLayers.setEnabled(True)
-        else:
-            # It means no checkboxes were used
-            dlg.gb_externalLayers.setEnabled(False)
-
-        if not dlg.cbAddEmptyBaselayer.isChecked():
-            # Only when the checkbox wasn't used before
-            dlg.cbAddEmptyBaselayer.setEnabled(False)
-
-        if dlg.cbStartupBaselayer.count() == 0:
-            # When no item in the combobox
-            dlg.cbStartupBaselayer.setEnabled(False)
-
-        # When only one item in the combobox but it's the 'empty' base layer
-        if dlg.cbStartupBaselayer.count() == 1 and dlg.cbStartupBaselayer.itemText(0) == "empty":
-            dlg.cbStartupBaselayer.setEnabled(False)
-
-    else:
-        # We do nothing ...
-        dlg.warning_base_layer_deprecated.setVisible(False)
+    if visible:
+        # At least one checkbox was used, we still need to enable widgets
         dlg.gb_externalLayers.setEnabled(True)
-        dlg.cbAddEmptyBaselayer.setEnabled(True)
-        dlg.cbStartupBaselayer.setEnabled(True)
-        dlg.scales_warning.setVisible(visible)
+    else:
+        # It means no checkboxes were used
+        dlg.gb_externalLayers.setEnabled(False)
+
+    if not dlg.cbAddEmptyBaselayer.isChecked():
+        # Only when the checkbox wasn't used before
+        dlg.cbAddEmptyBaselayer.setEnabled(False)
+
+    if dlg.cbStartupBaselayer.count() == 0:
+        # When no item in the combobox
+        dlg.cbStartupBaselayer.setEnabled(False)
+
+    # When only one item in the combobox but it's the 'empty' base layer
+    if dlg.cbStartupBaselayer.count() == 1 and dlg.cbStartupBaselayer.itemText(0) == "empty":
+        dlg.cbStartupBaselayer.setEnabled(False)

@@ -18,7 +18,6 @@ from qgis.PyQt.QtGui import QPixmap
 from qgis.PyQt.QtWidgets import QMessageBox
 
 from .. import logger
-from ..definitions.definitions import LwcVersions
 from ..toolbelt.i18n import tr
 from ..toolbelt.resources import window_icon
 
@@ -31,9 +30,6 @@ class LizmapProtocol(Protocol):
     dlg: LizmapDialog
     is_dev_version: bool
     global_options: GlobalOptionsDefinitions
-
-    @property
-    def lwc_version(self) -> LwcVersions: ...
 
 
 class ScalesManager(LizmapProtocol):
@@ -120,15 +116,6 @@ class ScalesManager(LizmapProtocol):
 
         self.dlg.use_native_scales.toggled.connect(self.native_scales_toggled)
 
-        if self.lwc_version <= LwcVersions.Lizmap_3_6:
-            # From CFG and default, scales are int, we need text
-            self.dlg.list_map_scales.setText(", ".join(map_scales))
-            self.dlg.minimum_scale.setValue(min_scale)
-            self.dlg.maximum_scale.setValue(max_scale)
-            self.connect_map_scales_min_max()
-            self.dlg.use_native_scales.setChecked(False)
-            return
-
         if use_native is None:
             # Coming from a 3.6 CFG file
             crs = QgsCoordinateReferenceSystem(project_crs)
@@ -163,10 +150,6 @@ class ScalesManager(LizmapProtocol):
     def native_scales_toggled(self):
         """When the checkbox native scales is toggled."""
         use_native = self.dlg.use_native_scales.isChecked()
-
-        if self.lwc_version <= LwcVersions.Lizmap_3_6:
-            use_native = False
-            self.dlg.use_native_scales.setChecked(use_native)
 
         self.dlg.minimum_scale.setReadOnly(not use_native)
         self.dlg.maximum_scale.setReadOnly(not use_native)

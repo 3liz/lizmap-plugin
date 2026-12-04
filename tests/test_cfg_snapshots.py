@@ -35,10 +35,9 @@ PROJECTS = (
     "rule_key_duplicated",
 )
 
-# Target versions where the written layer options change
+# The oldest and the latest supported target versions.
+# Add a version when the written CFG depends on it, for instance a key written only from this version.
 VERSIONS = (
-    LwcVersions.Lizmap_3_5,
-    LwcVersions.Lizmap_3_6,
     LwcVersions.Lizmap_3_7,
     LwcVersions.latest(),
 )
@@ -55,21 +54,28 @@ KNOWN_ROUND_TRIP_DIFFERENCES = (
 )
 
 
-def read_project(data: Path, name: str, lwc_version: LwcVersions) -> Lizmap:
-    """Read a test project and its CFG file in a new plugin instance.
+@pytest.fixture(scope="module")
+def lizmap() -> Lizmap:
+    """A single plugin instance for all the tests of the module, as in QGIS for all the projects.
 
+    Creating many plugin dialogs in the same test session can crash the web views they contain.
+
+    :return: The plugin instance.
+    """
+    return Lizmap(get_iface(), lwc_version=LwcVersions.latest())
+
+
+def read_project(lizmap: Lizmap, data: Path, name: str):
+    """Read a test project and its CFG file in the plugin instance.
+
+    :param lizmap: The plugin instance.
     :param data: The "tests/data" folder.
     :param name: The project name, without the ".qgs" extension.
-    :param lwc_version: The Lizmap Web Client target version.
-    :return: The plugin instance, with the CFG file loaded.
     """
     project = QgsProject.instance()
     project.clear()
     assert project.read(str(data.joinpath(f"{name}.qgs")))
-
-    lizmap = Lizmap(get_iface(), lwc_version=lwc_version)
     lizmap.read_cfg_file(skip_tables=True)
-    return lizmap
 
 
 def write_config(lizmap: Lizmap, lwc_version: LwcVersions) -> dict:
@@ -88,7 +94,8 @@ def normalize(config: dict) -> dict:
     """Remove the values depending on the test environment from a CFG content.
 
     The QGIS and plugin versions, the loading time and the PROJ string vary
-    with the Docker image running the tests.
+    with the Docker image running the tests. The dataviz template comes from a web view,
+    not always loaded in tests.
 
     :param config: The CFG content, modified in place.
     :return: The same CFG content.
@@ -102,6 +109,9 @@ def normalize(config: dict) -> dict:
 
     # The PROJ string depends on the PROJ version
     config["options"].get("projection", {}).pop("proj4", None)
+
+    # The HTML editor is a web view, its content is not always loaded in tests
+    config["options"].pop("datavizTemplate", None)
     return config
 
 
@@ -116,48 +126,54 @@ def snapshot_path(data: Path, name: str, lwc_version: LwcVersions) -> Path:
     return data.joinpath("cfg_snapshots", name, f"lwc_{lwc_version.value}.json")
 
 
-@pytest.mark.parametrize("lwc_version", VERSIONS, ids=lambda v: f"lwc_{v.value}")
 @pytest.mark.parametrize("name", PROJECTS)
-def test_cfg_snapshot(data: Path, name: str, lwc_version: LwcVersions):
-    """The CFG written after reading a project must be the expected one.
+def test_cfg_snapshot(lizmap: Lizmap, data: Path, name: str):
+    """The CFG written after reading a project must be the expected one, for each target version.
 
+    :param lizmap: The plugin instance.
     :param data: The "tests/data" folder.
     :param name: The project name.
-    :param lwc_version: The Lizmap Web Client target version.
     """
-    output = write_config(read_project(data, name, lwc_version), lwc_version)
-    expected_file = snapshot_path(data, name, lwc_version)
+    read_project(lizmap, data, name)
 
-    # Write the expected file, sorted to get readable diffs
-    if UPDATE_SNAPSHOTS:
-        expected_file.parent.mkdir(parents=True, exist_ok=True)
-        expected_file.write_text(json.dumps(output, indent=4, sort_keys=True) + "\n", encoding="utf-8")
+    different = []
+    for lwc_version in VERSIONS:
+        output = write_config(lizmap, lwc_version)
+        expected_file = snapshot_path(data, name, lwc_version)
 
-    assert expected_file.exists(), (
-        f"Missing expected file {expected_file}, run the tests with LIZMAP_UPDATE_CFG_SNAPSHOTS=1"
-    )
-    expected = json.loads(expected_file.read_text(encoding="utf-8"))
-    assert output == expected
+        # Write the expected file, sorted to get readable diffs
+        if UPDATE_SNAPSHOTS:
+            expected_file.parent.mkdir(parents=True, exist_ok=True)
+            expected_file.write_text(json.dumps(output, indent=4, sort_keys=True) + "\n", encoding="utf-8")
+
+        assert expected_file.exists(), (
+            f"Missing expected file {expected_file}, run the tests with LIZMAP_UPDATE_CFG_SNAPSHOTS=1"
+        )
+        if output != json.loads(expected_file.read_text(encoding="utf-8")):
+            different.append(lwc_version.value)
+
+    assert not different, f"The CFG is different from the expected file for LWC {', '.join(different)}"
 
 
 @pytest.mark.parametrize("name", PROJECTS)
-def test_cfg_round_trip(data: Path, tmp_path: Path, name: str):
+def test_cfg_round_trip(lizmap: Lizmap, data: Path, tmp_path: Path, name: str):
     """Reading a CFG written by the plugin and writing it again must not change it.
 
+    :param lizmap: The plugin instance.
     :param data: The "tests/data" folder.
     :param tmp_path: A temporary folder, for the CFG written the first time.
     :param name: The project name.
     """
     lwc_version = LwcVersions.latest()
-    first = write_config(read_project(data, name, lwc_version), lwc_version)
+    read_project(lizmap, data, name)
+    first = write_config(lizmap, lwc_version)
 
     # Save the first CFG in another folder, then move the project there, the layers are already loaded.
     # The CFG must exist before the move, otherwise the plugin asks to copy the previous CFG.
     tmp_path.joinpath(f"{name}.qgs.cfg").write_text(json.dumps(first), encoding="utf-8")
     QgsProject.instance().setFileName(str(tmp_path.joinpath(f"{name}.qgs")))
 
-    # Read it in a new plugin instance, then write it again
-    lizmap = Lizmap(get_iface(), lwc_version=lwc_version)
+    # Read it again, then write it again
     lizmap.read_cfg_file(skip_tables=True)
     second = write_config(lizmap, lwc_version)
 

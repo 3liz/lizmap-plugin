@@ -2,7 +2,6 @@ from typing import (
     TypedDict,
 )
 
-from lizmap.definitions.definitions import LwcVersions
 from lizmap.toolbelt.i18n import tr
 
 from .models import ModelItem
@@ -23,7 +22,6 @@ class LayerOptionDefinitions(TypedDict):
     children_lizmap_features_table: ModelItem
     popupDisplayChildren: ModelItem
     popup_allow_download: ModelItem
-    noLegendImage: ModelItem
     legend_image_option: ModelItem
     groupAsLayer: ModelItem
     baseLayer: ModelItem
@@ -130,12 +128,6 @@ layerOptionDefinitions = {
         ),
         "use_proper_boolean": True,
     },
-    "noLegendImage": {
-        "wType": "checkbox",
-        "type": "boolean",
-        "default": False,
-        "max_version": LwcVersions.Lizmap_3_5,
-    },
     "legend_image_option": {
         "wType": "list",
         "type": "string",
@@ -160,7 +152,6 @@ layerOptionDefinitions = {
                 ":images/themes/default/mTaskCancel.svg",
             ),
         ],
-        "min_version": LwcVersions.Lizmap_3_6,
     },
     "groupAsLayer": {"wType": "checkbox", "type": "boolean", "default": False},
     "baseLayer": {"wType": "checkbox", "type": "boolean", "default": False},

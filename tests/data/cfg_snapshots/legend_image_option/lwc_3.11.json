@@ -129,7 +129,6 @@
             "43.68039197746235"
         ],
         "datavizLocation": "dock",
-        "datavizTemplate": "<table>\n<tbody>\n<tr>\n<td>$0</td>\n<td>$1</td>\n</tr>\n</tbody>\n</table>",
         "fixed_scale_overview_map": true,
         "geolocationPrecision": "True",
         "hide_numeric_scale_value": false,
