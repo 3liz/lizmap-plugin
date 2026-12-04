@@ -1,0 +1,165 @@
+{
+    "layers": {
+        "legend_disabled": {
+            "abstract": "",
+            "baseLayer": "False",
+            "cached": "False",
+            "children_lizmap_features_table": false,
+            "clientCacheExpiration": 300,
+            "crs": "EPSG:4326",
+            "displayInLegend": "True",
+            "extent": [
+                0,
+                0,
+                0,
+                0
+            ],
+            "geometryType": "point",
+            "groupAsLayer": "False",
+            "group_visibility": [],
+            "id": "legend_disabled_layer_id",
+            "imageFormat": "image/png",
+            "link": "",
+            "maxScale": 1000000000000,
+            "minScale": 1,
+            "name": "legend_disabled",
+            "noLegendImage": "True",
+            "popup": "False",
+            "popupDisplayChildren": "False",
+            "popupMaxFeatures": 10,
+            "popupSource": "auto",
+            "popupTemplate": "",
+            "popup_allow_download": true,
+            "singleTile": "True",
+            "title": "legend_disabled",
+            "toggled": "False",
+            "type": "layer"
+        },
+        "legend_displayed_startup": {
+            "abstract": "",
+            "baseLayer": "False",
+            "cached": "False",
+            "children_lizmap_features_table": false,
+            "clientCacheExpiration": 300,
+            "crs": "EPSG:4326",
+            "displayInLegend": "True",
+            "extent": [
+                0,
+                0,
+                0,
+                0
+            ],
+            "geometryType": "point",
+            "groupAsLayer": "False",
+            "group_visibility": [],
+            "id": "legend_displayed_startup_layer_id",
+            "imageFormat": "image/png",
+            "link": "",
+            "maxScale": 1000000000000,
+            "minScale": 1,
+            "name": "legend_displayed_startup",
+            "noLegendImage": "False",
+            "popup": "False",
+            "popupDisplayChildren": "False",
+            "popupMaxFeatures": 10,
+            "popupSource": "auto",
+            "popupTemplate": "",
+            "popup_allow_download": true,
+            "singleTile": "True",
+            "styles": [
+                "default",
+                "d\u00e9faut"
+            ],
+            "title": "legend_displayed_startup",
+            "toggled": "False",
+            "type": "layer"
+        },
+        "legend_hidden_startup": {
+            "abstract": "",
+            "baseLayer": "False",
+            "cached": "False",
+            "children_lizmap_features_table": false,
+            "clientCacheExpiration": 300,
+            "crs": "EPSG:4326",
+            "displayInLegend": "True",
+            "extent": [
+                0,
+                0,
+                0,
+                0
+            ],
+            "geometryType": "point",
+            "groupAsLayer": "False",
+            "group_visibility": [],
+            "id": "legend_hidden_startup_layer_id",
+            "imageFormat": "image/png",
+            "link": "",
+            "maxScale": 1000000000000,
+            "minScale": 1,
+            "name": "legend_hidden_startup",
+            "noLegendImage": "False",
+            "popup": "False",
+            "popupDisplayChildren": "False",
+            "popupMaxFeatures": 10,
+            "popupSource": "auto",
+            "popupTemplate": "",
+            "popup_allow_download": true,
+            "singleTile": "True",
+            "styles": [
+                "default",
+                "d\u00e9faut"
+            ],
+            "title": "legend_hidden_startup",
+            "toggled": "False",
+            "type": "layer"
+        }
+    },
+    "metadata": {
+        "instance_target_url": null,
+        "lizmap_web_client_target_status": "Unknown",
+        "lizmap_web_client_target_version": 30500
+    },
+    "options": {
+        "allowedGroups": "",
+        "automatic_permalink": false,
+        "bbox": [
+            "3.8024036675573822",
+            "43.555311894592194",
+            "3.9830039912933803",
+            "43.68039197746235"
+        ],
+        "datavizLocation": "dock",
+        "datavizTemplate": "<table>\n<tbody>\n<tr>\n<td>$0</td>\n<td>$1</td>\n</tr>\n</tbody>\n</table>",
+        "fixed_scale_overview_map": true,
+        "geolocationPrecision": "True",
+        "hide_numeric_scale_value": true,
+        "initialExtent": [
+            3.802403668,
+            43.555311895,
+            3.983003991,
+            43.680391977
+        ],
+        "lineTolerance": 10,
+        "mapScales": [
+            5000,
+            250000,
+            500000
+        ],
+        "maxScale": 500000,
+        "minScale": 5000,
+        "panoramaxLocation": "dock",
+        "pointTolerance": 25,
+        "polygonTolerance": 5,
+        "popupLocation": "dock",
+        "projection": {
+            "ref": "EPSG:4326"
+        },
+        "tmAnimationFrameLength": 1000,
+        "tmTimeFrameSize": 10,
+        "tmTimeFrameType": "seconds",
+        "use_native_zoom_levels": false
+    },
+    "warnings": {
+        "trust_project_metadata": 1
+    }
+}
