@@ -21,7 +21,6 @@ from lizmap.definitions.dataviz import DatavizDefinitions, GraphType
 from lizmap.definitions.definitions import LwcVersions
 from lizmap.forms.base_edition_dialog import BaseEditionDialog, UnknownError
 from lizmap.forms.trace_dataviz_edition import TraceDatavizEditionDialog
-from lizmap.qt_style_sheets import NEW_FEATURE_CSS
 from lizmap.table_manager.base import CellError
 from lizmap.toolbelt.i18n import tr
 from lizmap.toolbelt.resources import load_ui, plugin_name
@@ -123,7 +122,6 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
         # A double click on a trace also opens it for edition
         self.traces.cellDoubleClicked.connect(self.edit_trace_row)
 
-        self.lwc_versions[LwcVersions.Lizmap_3_4] = [self.label_graph_34]
         self.lwc_versions[LwcVersions.Lizmap_3_7] = [
             self.label_title_popup,
             self.refresh_if_filtered,
@@ -362,16 +360,6 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
             for i in range(self.traces.rowCount()):
                 item = self.traces.item(i, 0)
                 self.trace_combo.addItem(item.icon(), item.text(), i + 1)
-
-        version = self.current_lwc_version()
-
-        if version in [LwcVersions.Lizmap_3_1, LwcVersions.Lizmap_3_2, LwcVersions.Lizmap_3_3]:
-            if self.traces.rowCount() >= 2:
-                self.add_trace.setStyleSheet(NEW_FEATURE_CSS)
-            else:
-                self.add_trace.setStyleSheet("")
-        else:
-            self.add_trace.setStyleSheet("")
 
     def check_form_graph_type(self):
         """Enable or not features according to the type of graph."""

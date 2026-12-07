@@ -69,13 +69,11 @@ class GraphType(Enum):
         "data": "sunburst",
         "label": tr("Sunburst"),
         "icon": resources_path("icons", "plots", "sunburst.svg"),
-        "version": LwcVersions.Lizmap_3_4,
     }
     HtmlTemplate = {
         "data": "html",
         "label": tr("HTML Template"),
         "icon": resources_path("icons", "plots", "html_template.png"),
-        "version": LwcVersions.Lizmap_3_4,
     }
 
 
@@ -179,7 +177,6 @@ class DatavizDefinitions(BaseDefinitions):
             "header": tr("Description"),
             "default": "",
             "tooltip": tr("The description of the graph. HTML is supported."),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["layerId"] = {
             "type": InputType.Layer,
@@ -266,14 +263,12 @@ class DatavizDefinitions(BaseDefinitions):
             "header": tr("Z field"),
             "default": "",
             "tooltip": tr("The Z field of your graph."),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["html_template"] = {
             "type": InputType.HtmlWysiwyg,
             "header": tr("HTML template"),
             "default": "",
             "tooltip": tr("The HTML template."),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["layout"] = {
             "type": InputType.Json,
@@ -282,7 +277,6 @@ class DatavizDefinitions(BaseDefinitions):
             "tooltip": tr(
                 "You can add here a JSON configuration to override the default layout object created by Lizmap."
             ),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["popup_display_child_plot"] = {
             "type": InputType.CheckBox,
@@ -310,14 +304,12 @@ class DatavizDefinitions(BaseDefinitions):
             "header": tr("If the chart is stacked"),
             "default": False,
             "tooltip": tr("If the bar chart is stacked."),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["horizontal"] = {
             "type": InputType.CheckBox,
             "header": tr("If the chart is horizontal"),
             "default": False,
             "tooltip": tr("If the bar chart is horizontal."),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["only_show_child"] = {
             "type": InputType.CheckBox,
@@ -333,7 +325,6 @@ class DatavizDefinitions(BaseDefinitions):
             "header": tr("Display legend"),
             "default": True,
             "tooltip": tr("If the legend must be displayed with the graph."),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["display_when_layer_visible"] = {
             "type": InputType.CheckBox,
@@ -343,7 +334,6 @@ class DatavizDefinitions(BaseDefinitions):
                 "If checked, the chart will be shown only if the source layer is visible in the map (checked "
                 "in the legend panel)"
             ),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["uuid"] = {
             "type": InputType.Text,
@@ -359,7 +349,6 @@ class DatavizDefinitions(BaseDefinitions):
             "type": InputType.List,
             # 'default': False,
             "tooltip": tr("Position of the Dataviz panel in the web interface."),
-            "version": LwcVersions.Lizmap_3_2,
         }
 
         self._general_config["datavizTemplate"] = {
@@ -367,7 +356,6 @@ class DatavizDefinitions(BaseDefinitions):
             "tooltip": tr(
                 "You can write our own HTML layout. Follow the documentation online to have an example."
             ),
-            "version": LwcVersions.Lizmap_3_2,
         }
 
         self._general_config["theme"] = {
@@ -376,7 +364,6 @@ class DatavizDefinitions(BaseDefinitions):
             # If the default value is changed, must be changed in the commands python file as well
             "default": Theme.Dark,
             "tooltip": tr("The theme for the dataviz panel."),
-            "version": LwcVersions.Lizmap_3_4,
         }
 
     @staticmethod

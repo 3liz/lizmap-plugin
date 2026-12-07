@@ -15,12 +15,9 @@ from qgis.PyQt.QtCore import Qt
 @unique
 @total_ordering
 class LwcVersions(Enum):
-    Lizmap_3_1 = "3.1"
-    Lizmap_3_2 = "3.2"
-    Lizmap_3_3 = "3.3"
-    Lizmap_3_4 = "3.4"
-    Lizmap_3_5 = "3.5"
-    Lizmap_3_6 = "3.6"
+    # The oldest supported version first: the CFG file can not be written for an older version.
+    # Before removing the oldest version, check the minimum target version accepted by the supported
+    # Lizmap Web Client versions, in their "mainconfig.ini.php" file.
     Lizmap_3_7 = "3.7"
     Lizmap_3_8 = "3.8"
     Lizmap_3_9 = "3.9"
@@ -45,8 +42,22 @@ class LwcVersions(Enum):
 
     @staticmethod
     def oldest() -> LwcVersions:
-        """Oldest version definition in the Python file, like LWC 3.1"""
+        """Oldest version definition in the Python file, the oldest supported version."""
         return next(iter(LwcVersions))
+
+    @classmethod
+    def is_too_old(cls, version_string: str) -> bool:
+        """Check if a Lizmap Web Client version is older than the oldest supported version.
+
+        :param version_string: The version, like 3.6.4 or 3.7.0-rc.1.
+        :return: True if the version is not supported anymore.
+        """
+        try:
+            major, minor = (int(item) for item in version_string.split(".", maxsplit=2)[:2])
+        except ValueError:
+            # Not a version, it is not possible to say
+            return False
+        return (major, minor) < cls.oldest().version_info
 
     @classmethod
     def find(cls, version_string: str) -> LwcVersions | None:

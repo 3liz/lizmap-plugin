@@ -74,12 +74,6 @@ class TableManager:
         self.down_button = down_button
 
         self.lwc_versions = [
-            LwcVersions.Lizmap_3_1,
-            LwcVersions.Lizmap_3_2,
-            LwcVersions.Lizmap_3_3,
-            LwcVersions.Lizmap_3_4,
-            LwcVersions.Lizmap_3_5,
-            LwcVersions.Lizmap_3_6,
             LwcVersions.Lizmap_3_7,
             LwcVersions.Lizmap_3_8,
             LwcVersions.Lizmap_3_9,
@@ -582,14 +576,11 @@ class TableManager:
         """The label in the CFG file prefixing the list."""
         return "layers"
 
-    def to_json(self, version: LwcVersions = None) -> dict:
-        """Write the configuration to JSON.
+    def to_json(self) -> dict:
+        """Write the configuration to JSON, for Lizmap Web Client 3.7 and above.
 
-        Since Lizmap 3.4, the JSON is different.
+        :return: The configuration of the table.
         """
-        if not version and self.parent:
-            version = self.parent.current_lwc_version()
-
         data = {}
 
         if self.definitions.key() in ("filter_by_polygon", "layouts"):
@@ -732,43 +723,6 @@ class TableManager:
                 geometry_type = {0: "point", 1: "line", 2: "polygon", 3: "unknown", 4: "none"}
                 vector_layer = self.project.mapLayer(layer_data["layerId"])
                 layer_data["geometryType"] = geometry_type[vector_layer.geometryType()]
-
-            if version <= LwcVersions.Lizmap_3_3 and self.definitions.key() == "datavizLayers":
-                traces = layer_data.pop("traces")
-                for j, trace in enumerate(traces):
-                    for key in trace:
-                        if key == "trace_aggregation":
-                            # The aggregation by trace is not supported by this version
-                            continue
-                        definition = self.definitions.layer_config[key]
-                        if j == 0:
-                            json_key = definition["plural"].format("")
-                            # If the plural is at the end
-                            json_key.removesuffix("_")
-                        else:
-                            json_key = definition["plural"].format(j + 1)
-
-                        layer_data[json_key] = trace[key]
-
-            if version < LwcVersions.Lizmap_3_7 and self.definitions.key() == "formFilterLayers":
-                # We need to change keys to write in the legacy format
-                if layer_data.get("type") == "numeric":
-                    if layer_data.get("end_field"):
-                        # Incompatible with this format, but we don't remove it just in case
-                        LOGGER.error(
-                            "A end_field is defined for the form filter. "
-                            "This is not compatible for this version of Lizmap Web Client"
-                        )
-                    if layer_data.get("start_field"):
-                        layer_data["field"] = layer_data.get("start_field")
-                        del layer_data["start_field"]
-                elif layer_data.get("type") == "date":
-                    if layer_data.get("start_field"):
-                        layer_data["min_date"] = layer_data.get("start_field")
-                        del layer_data["start_field"]
-                    if layer_data.get("end_field"):
-                        layer_data["max_date"] = layer_data.get("end_field")
-                        del layer_data["end_field"]
 
             if export_legacy_single_row:
                 if self.definitions.key() == "atlas":

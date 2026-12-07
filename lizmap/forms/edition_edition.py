@@ -73,10 +73,6 @@ class EditionLayerDialog(BaseEditionDialog, CLASS):
         self.layer.setExcludedProviders(providers)
         self.layers.set_project(QgsProject.instance())
 
-        self.lwc_versions[LwcVersions.Lizmap_3_4] = [self.group_box_snapping]
-        self.lwc_versions[LwcVersions.Lizmap_3_6] = [
-            self.button_wizard_group,
-        ]
         self.lwc_versions[LwcVersions.Lizmap_3_10] = [
             self.snap_on_start,
             self.label_snap_on_start,

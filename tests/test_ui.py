@@ -131,9 +131,8 @@ class TestUiLizmapDialog(TestCase):
             lizmap.layerList.get("legend_hidden_startup_layer_id").get("legend_image_option"),
         )
 
-        # For LWC 3.6
         output = lizmap.project_config_file(
-            LwcVersions.Lizmap_3_6,
+            LwcVersions.latest(),
             check_server=False,
             ignore_error=True,
         )
@@ -149,13 +148,6 @@ class TestUiLizmapDialog(TestCase):
         self.assertIsNone(output["layers"]["legend_displayed_startup"].get("noLegendImage"))
 
         self.assertIsNone(output["options"].get("default_background_color_index"))
-
-        # For LWC 3.5
-        output = lizmap.project_config_file(
-            LwcVersions.Lizmap_3_5, with_gui=False, check_server=False, ignore_error=True
-        )
-        self.assertIsNone(output["layers"]["legend_displayed_startup"].get("legend_image_option"))
-        self.assertEqual(output["layers"]["legend_displayed_startup"]["noLegendImage"], str(False))
 
     def _setup_empty_project(
         self,
@@ -279,81 +271,6 @@ class TestUiLizmapDialog(TestCase):
         # Test a false value as a string which shouldn't be there by default
         self.assertIsNone(output["layers"]["lines"].get("externalWmsToggle"))
         self.assertIsNone(output["layers"]["lines"].get("metatileSize"))
-
-    def test_default_options_values_3_6(self, data: Path):
-        """Test default options values."""
-        lizmap = self._setup_empty_project(data)
-
-        output = lizmap.project_config_file(LwcVersions.Lizmap_3_6, check_server=False, ignore_error=True)
-
-        # generic options
-        self.assertIsNone(output["options"].get("hideProject"))
-        self.assertFalse(output["options"].get("automatic_permalink"))
-        self.assertFalse(output["options"].get("wms_single_request_for_all_layers"))
-        self.assertIsNone(output["options"].get("acl"))
-
-        # map tools
-        self.assertFalse(output["options"].get("measure"))
-        self.assertFalse(output["options"].get("print"))  # The checkbox is removed since LWC 3.7.0
-        self.assertFalse(output["options"].get("zoomHistory"))  # The checkbox is removed since LWC 3.8.0
-        self.assertFalse(output["options"].get("geolocation"))
-        self.assertFalse(output["options"].get("draw"))
-        self.assertIsNone(output["options"].get("externalSearch"))
-        self.assertEqual(25, output["options"].get("pointTolerance"))
-        self.assertEqual(10, output["options"].get("lineTolerance"))
-        self.assertEqual(5, output["options"].get("polygonTolerance"))
-
-        # API keys
-        self.assertIsNone(output["options"].get("googleKey"))
-        self.assertIsNone(output["options"].get("bingKey"))
-        self.assertIsNone(output["options"].get("ignKey"))
-
-        # Scales
-        self.assertFalse(output["options"].get("use_native_zoom_levels"))
-        self.assertFalse(output["options"].get("hide_numeric_scale_value"))
-        self.assertEqual([10000, 25000, 50000, 100000, 250000, 500000], output["options"].get("mapScales"))
-        self.assertEqual(1, output["options"].get("minScale"))
-        self.assertEqual(1000000000, output["options"].get("maxScale"))
-        self.assertIsNone(output["options"].get("max_scale_points"))
-        self.assertIsNone(output["options"].get("max_scale_lines_polygons"))
-
-        # Map interface
-        self.assertFalse(output["options"].get("hideHeader"))
-        self.assertFalse(output["options"].get("hideMenu"))
-        self.assertFalse(output["options"].get("hideLegend"))
-        self.assertFalse(output["options"].get("hideOverview"))
-        self.assertFalse(output["options"].get("hideNavbar"))
-        self.assertEqual("dock", output["options"].get("popupLocation"))
-        self.assertTrue(output["options"].get("fixed_scale_overview_map"))
-
-        # Layers page
-        self.assertIsNone(output["options"].get("hideGroupCheckbox"))
-        self.assertIsNone(output["options"].get("activateFirstMapTheme"))
-
-        # Baselayers page
-        self.assertIsNone(output["options"].get("emptyBaselayer"))
-        self.assertIsNone(output["options"].get("startupBaselayer"))
-
-        # Attribute page
-        self.assertIsNone(output["options"].get("limitDataToBbox"))
-
-        # Layouts page
-        self.assertFalse(output["options"].get("default_popup_print"))
-
-        # Dataviz page
-        self.assertIsNone(output["options"].get("datavizTemplate"))
-        self.assertIsNone(output["options"].get("dataviz_drag_drop"))
-        self.assertEqual("dock", output["options"].get("datavizLocation"))
-        self.assertIsNone(output["options"].get("theme"))  # default value "dark" is not set
-
-        # Time manager page
-        self.assertEqual(10, output["options"].get("tmTimeFrameSize"))
-        self.assertEqual("seconds", output["options"].get("tmTimeFrameType"))
-        self.assertEqual(1000, output["options"].get("tmAnimationFrameLength"))
-
-        # Atlas page
-        self.assertIsNone(output["options"].get("atlasShowAtStartup"))
-        self.assertIsNone(output["options"].get("atlasAutoPlay"))
 
     def test_default_options_values_3_7(self, data: Path):
         """Test default options values."""
@@ -661,7 +578,7 @@ class TestUiLizmapDialog(TestCase):
 
     def test_max_scale_lwc_3_7(self, data: Path):
         """Test about maximum scale when zooming."""
-        lizmap = self._setup_empty_project(data, LwcVersions.Lizmap_3_6)
+        lizmap = self._setup_empty_project(data, LwcVersions.Lizmap_3_7)
 
         self.assertEqual(5000.0, lizmap.dlg.max_scale_points.scale())
         self.assertEqual(5000.0, lizmap.dlg.max_scale_lines_polygons.scale())
@@ -681,9 +598,9 @@ class TestUiLizmapDialog(TestCase):
         self.assertEqual(1000.0, output["options"]["max_scale_points"])
         self.assertIsNone(output["options"].get("max_scale_lines_polygons"))
 
-    def test_general_scales_properties_lwc_3_6(self, data: Path):
-        """Test some UI settings about general properties with LWC 3.6."""
-        lizmap = self._setup_empty_project(data, LwcVersions.Lizmap_3_6)
+    def test_general_scales_properties(self, data: Path):
+        """Test some UI settings about general properties."""
+        lizmap = self._setup_empty_project(data, LwcVersions.Lizmap_3_7)
 
         # Check default values
         self.assertEqual("10000, 25000, 50000, 100000, 250000, 500000", lizmap.dlg.list_map_scales.text())
@@ -759,34 +676,6 @@ class TestUiLizmapDialog(TestCase):
         self.assertTrue(output["options"]["use_native_zoom_levels"])
         # only two when we save
         self.assertListEqual([1000, 500000], output["options"]["mapScales"])
-        self.assertEqual(1000, output["options"]["minScale"])
-        self.assertEqual(500000, output["options"]["maxScale"])
-
-    def test_read_existing_lwc_3_6_to_3_6(self, data: Path):
-        """Test to read a CFG 3.6 and to export it to 3.6 about scales."""
-        # Checking CFG before opening the QGS file
-        project = QgsProject.instance()
-        project.read(str(data.joinpath("3857_project_lwc_3_6.qgs")))
-        self.assertEqual(1, len(project.mapLayers()))
-
-        lizmap = Lizmap(get_iface(), lwc_version=LwcVersions.Lizmap_3_6)
-        # read_cfg_file will call "layers_config_file"
-        lizmap.read_cfg_file(skip_tables=True)
-
-        self.assertEqual("1000", lizmap.dlg.minimum_scale.text())
-        self.assertEqual("500000", lizmap.dlg.maximum_scale.text())
-        self.assertEqual("1000, 5000, 10000, 500000", lizmap.dlg.list_map_scales.text())
-
-        output = lizmap.project_config_file(
-            LwcVersions.Lizmap_3_6,
-            check_server=False,
-            ignore_error=True,
-        )
-
-        # Project is in EPSG:3857, must be False because of LWC 3.6
-        self.assertFalse(output["options"]["use_native_zoom_levels"])
-
-        self.assertListEqual([1000, 5000, 10000, 500000], output["options"]["mapScales"])
         self.assertEqual(1000, output["options"]["minScale"])
         self.assertEqual(500000, output["options"]["maxScale"])
 

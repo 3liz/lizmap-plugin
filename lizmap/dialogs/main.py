@@ -807,6 +807,21 @@ class LizmapDialog(QDialog, FORM_CLASS):
 
         return None
 
+    def current_lwc_version_too_old(self) -> str | None:
+        """ Check if the LWC version of the current server is older than the oldest supported version.
+
+        :return: The full version of the server if it is not supported anymore, otherwise None.
+        """
+        metadata = self.current_server_info(ServerComboData.JsonMetadata.value)
+        if not metadata or not metadata.get('info'):
+            return None
+
+        version_str = metadata["info"].get("version")
+        if version_str and LwcVersions.is_too_old(version_str):
+            return version_str
+
+        return None
+
     def current_repository(self, role: RepositoryComboData = RepositoryComboData.Id) -> str:
         """ Fetch the current directory on the server if available. """
         if not self.repository_combo.isVisible():

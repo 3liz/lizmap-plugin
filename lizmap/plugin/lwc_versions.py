@@ -39,8 +39,17 @@ class LizmapProtocol(Protocol):
 
 class LwcVersionManager(LizmapProtocol):
     def initialize_lwc_versions(self, lwc_version: LwcVersions):
+        """Initialize the widgets depending on the Lizmap Web Client version.
+
+        :param lwc_version: The version given in the constructor, for tests.
+        """
         self._version = lwc_version
         self._lwc_versions = configure_lwc_versions(self.dlg)
+
+        # The print checkbox is replaced by the layout panel since LWC 3.7.0
+        # It is only kept to read the CFG written for LWC 3.6 and before
+        self.dlg.cbActivatePrint.setVisible(False)
+        self.dlg.cbActivatePrint.setEnabled(False)
 
     def current_lwc_version(self) -> LwcVersions:
         """Return the current selected LWC version from the server."""
@@ -70,11 +79,6 @@ class LwcVersionManager(LizmapProtocol):
         QgsSettings().setValue("lizmap/lizmap_web_client_version", str(current_version.value))
 
         self.dlg.refresh_helper_target_version(current_version)
-
-        # New print panel
-        # The checkbox is removed since LWC 3.7.0
-        self.dlg.cbActivatePrint.setVisible(current_version <= LwcVersions.Lizmap_3_6)
-        self.dlg.cbActivatePrint.setEnabled(current_version <= LwcVersions.Lizmap_3_6)
 
         # The checkbox is removed since LWC 3.8.0
         self.dlg.cbActivateZoomHistory.setVisible(current_version <= LwcVersions.Lizmap_3_7)
@@ -139,39 +143,6 @@ class LwcVersionManager(LizmapProtocol):
 def configure_lwc_versions(dlg: LizmapDialog) -> OrderedDict:
     # Manage LWC versions combo
     lwc_versions = OrderedDict()
-    lwc_versions[LwcVersions.Lizmap_3_1] = []
-    lwc_versions[LwcVersions.Lizmap_3_2] = [
-        dlg.label_max_feature_popup,
-        dlg.label_dataviz,
-        dlg.label_atlas,
-    ]
-    lwc_versions[LwcVersions.Lizmap_3_3] = [
-        dlg.label_form_filter,
-        dlg.btQgisPopupFromForm,
-    ]
-    lwc_versions[LwcVersions.Lizmap_3_4] = [
-        dlg.label_atlas_34,
-        dlg.list_group_visibility,
-        dlg.activate_first_map_theme,
-        dlg.activate_drawing_tools,
-        # Actions
-        dlg.label_help_action,
-    ]
-    lwc_versions[LwcVersions.Lizmap_3_5] = [
-        dlg.liPopupSource.model().item(dlg.liPopupSource.findData("form")),
-        dlg.label_filter_polygon,
-        dlg.filter_polygon_by_user,
-        dlg.checkbox_scale_overview_map,
-    ]
-    lwc_versions[LwcVersions.Lizmap_3_6] = [
-        dlg.checkbox_popup_allow_download,
-        dlg.cb_open_topo_map,
-        dlg.combo_legend_option.model().item(dlg.combo_legend_option.findData("expand_at_startup")),
-        dlg.button_wizard_group_visibility_project,
-        dlg.button_wizard_group_visibility_layer,
-        dlg.label_helper_dataviz,
-        dlg.enable_dataviz_preview,
-    ]
     lwc_versions[LwcVersions.Lizmap_3_7] = [
         # Layout panel
         dlg.checkbox_default_print,

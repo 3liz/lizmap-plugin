@@ -54,7 +54,6 @@ class FilterByLoginDefinitions(BaseDefinitions):
             "header": tr("Edition only"),
             "default": False,
             "tooltip": tr("If this filter is used for edition capabilities only."),
-            "version": LwcVersions.Lizmap_3_4,
         }
         self._layer_config["allow_multiple_acl_values"] = {
             "type": InputType.CheckBoxAsDropdown,

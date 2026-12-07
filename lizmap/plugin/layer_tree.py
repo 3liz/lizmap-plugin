@@ -264,54 +264,38 @@ class LayerTreeManager(LizmapProtocol):
             # loop through layer options to override
             for key, item in self.layer_options_list.items():
                 # override only for ui widgets
-                if item.get("widget"):
-                    if key in json_layers[json_key]:
-                        if (
-                            key == "legend_image_option"
-                            and "noLegendImage" in json_layers[json_key]
-                            and myDic[item_key].get("legend_image_option")
-                        ):
-                            # The key is already set before with noLegendImage
-                            logger.info(
-                                "Skip key legend_image_option because it has been set "
-                                "previously with noLegendImage"
-                            )
-                            continue
-
-                        # checkboxes
-                        if item["wType"] in ("checkbox", "radio"):
-                            myDic[item_key][key] = as_boolean(json_layers[json_key][key])
-                        # spin box
-                        elif item["wType"] == "spinbox":
-                            if json_layers[json_key][key] != "":
-                                myDic[item_key][key] = json_layers[json_key][key]
-                        # text inputs
-                        elif item["wType"] in ("text", "textarea"):
-                            if json_layers[json_key][key] != "":
-                                if item.get("isMetadata"):  # title and abstract
-                                    if not keep_metadata:
-                                        myDic[item_key][key] = json_layers[json_key][key]
-                                else:
+                if item.get("widget") and key in json_layers[json_key]:
+                    # checkboxes
+                    if item["wType"] in ("checkbox", "radio"):
+                        myDic[item_key][key] = as_boolean(json_layers[json_key][key])
+                    # spin box
+                    elif item["wType"] == "spinbox":
+                        if json_layers[json_key][key] != "":
+                            myDic[item_key][key] = json_layers[json_key][key]
+                    # text inputs
+                    elif item["wType"] in ("text", "textarea"):
+                        if json_layers[json_key][key] != "":
+                            if item.get("isMetadata"):  # title and abstract
+                                if not keep_metadata:
                                     myDic[item_key][key] = json_layers[json_key][key]
-                        # lists
-                        elif item["wType"] == "list":
-                            # New way with data, label, tooltip and icon
-                            datas = [j[0] for j in item["list"]]
-                            if json_layers[json_key][key] in datas:
+                            else:
                                 myDic[item_key][key] = json_layers[json_key][key]
-
-                else:
-                    if key == "noLegendImage" and "noLegendImage" in json_layers.get(json_key):
-                        tmp = "hide_at_startup"  # Default value
-                        if ambiguous_to_bool(json_layers[json_key].get("noLegendImage")):
-                            tmp = "disabled"
-                        myDic[item_key]["legend_image_option"] = tmp
-
-                    # logger.info('Skip key {} because no UI widget'.format(key))
+                    # lists
+                    elif item["wType"] == "list":
+                        # New way with data, label, tooltip and icon
+                        datas = [j[0] for j in item["list"]]
+                        if json_layers[json_key][key] in datas:
+                            myDic[item_key][key] = json_layers[json_key][key]
 
                 # popupContent
                 if key == "popupTemplate" and key in json_layers[json_key]:
                     myDic[item_key][key] = json_layers[json_key][key]
+
+            # CFG written for LWC 3.5 and before: the legend image was a boolean "noLegendImage".
+            # It has the priority over "legend_image_option", as before.
+            if "noLegendImage" in json_layers[json_key]:
+                no_legend_image = ambiguous_to_bool(json_layers[json_key]["noLegendImage"])
+                myDic[item_key]["legend_image_option"] = "disabled" if no_legend_image else "hide_at_startup"
 
     def process_node(
         self,
@@ -514,7 +498,7 @@ class LayerTreeManager(LizmapProtocol):
             self.dlg.button_generate_html_table.setEnabled(is_vector)
             self.layer_options_list["popupSource"]["widget"].setEnabled(is_vector)
 
-            if self.lwc_version >= LwcVersions.Lizmap_3_7 and not self.dlg.cbLayerIsBaseLayer.isChecked():
+            if not self.dlg.cbLayerIsBaseLayer.isChecked():
                 # Starting from LWC 3.7, this checkbox is deprecated
                 self.dlg.cbLayerIsBaseLayer.setEnabled(False)
 
@@ -574,19 +558,18 @@ class LayerTreeManager(LizmapProtocol):
         self.enable_popup_source_button()
         self.dlg.follow_map_theme_toggled()
 
-        if self.lwc_version >= LwcVersions.Lizmap_3_7:
-            if self._current_item_predefined_group() == PredefinedGroup.BaselayerItem.value:
-                self.dlg.group_layer_tree_options.setEnabled(False)
-                self.dlg.checkbox_popup.setEnabled(False)
-                self.dlg.frame_layer_popup.setEnabled(False)
+        if self._current_item_predefined_group() == PredefinedGroup.BaselayerItem.value:
+            self.dlg.group_layer_tree_options.setEnabled(False)
+            self.dlg.checkbox_popup.setEnabled(False)
+            self.dlg.frame_layer_popup.setEnabled(False)
 
-            elif self._current_item_predefined_group() in (
-                PredefinedGroup.Overview.value,
-                PredefinedGroup.Baselayers.value,
-                PredefinedGroup.BackgroundColor.value,
-                PredefinedGroup.Hidden.value,
-            ):
-                self.dlg.panel_layer_all_settings.setEnabled(False)
+        elif self._current_item_predefined_group() in (
+            PredefinedGroup.Overview.value,
+            PredefinedGroup.Baselayers.value,
+            PredefinedGroup.BackgroundColor.value,
+            PredefinedGroup.Hidden.value,
+        ):
+            self.dlg.panel_layer_all_settings.setEnabled(False)
 
         layer = self._current_selected_layer()
         if isinstance(layer, QgsMapLayer):

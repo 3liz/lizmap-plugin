@@ -47,11 +47,6 @@ class NewVersionDialog(BaseNewsDialog):
     @classmethod
     def check_version(cls, lwc_version: LwcVersions, count_server: int) -> bool:
         """Check according to previous versions if we can display the dialog."""
-        if lwc_version <= LwcVersions.Lizmap_3_6:
-            # 3.6 has been released before this feature to display a news
-            # Too old to advertise the link
-            return False
-
         if count_server == 0:
             # We display only if the user has one server
             # It means the user is already a user of Lizmap

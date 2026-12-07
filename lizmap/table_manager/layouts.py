@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING
 from qgis.core import QgsMasterLayoutInterface, QgsProject
 from qgis.PyQt.QtCore import Qt
 
-from lizmap.definitions.definitions import LwcVersions
 from lizmap.table_manager.base import TableManager
 from lizmap.toolbelt.resources import plugin_name
 
@@ -63,18 +62,9 @@ class TableManagerLayouts(TableManager):
                 del tmp["layout"]
                 tmp_layout_cfg[layout.get("layout")] = tmp
 
-        # Previous print from <= LWC 3.6 was activated or not
+        # The print was activated or not in a CFG written for LWC 3.6 and before
         # Do not break pre-existing format
-        if self.parent:
-            current_version = self.parent.current_lwc_version()
-            if current_version:
-                legacy_print_checkbox = (
-                    self.parent.cbActivatePrint.isChecked() or current_version <= LwcVersions.Lizmap_3_6
-                )
-            else:
-                legacy_print_checkbox = False
-        else:
-            legacy_print_checkbox = False
+        legacy_print_checkbox = self.parent.cbActivatePrint.isChecked() if self.parent else False
 
         # Build a lookup of QGIS layouts by name
         qgis_layouts_by_name = {

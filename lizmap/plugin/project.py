@@ -216,21 +216,19 @@ class ProjectManager(LizmapProtocol):
     ) -> dict | None:
         """Get the JSON CFG content."""
 
-        if lwc_version >= LwcVersions.Lizmap_3_6:
-            logger.info(f"Update project OGC validity for LWC version {lwc_version.value}")
-            # Set shortnames if it's not set
-            ogc_projet_validity = OgcProjectValidity(self.project)
-            ogc_projet_validity.add_shortnames()
-            ogc_projet_validity.set_project_short_name()
+        logger.info(f"Update project OGC validity for LWC version {lwc_version.value}")
+        # Set shortnames if it's not set
+        ogc_projet_validity = OgcProjectValidity(self.project)
+        ogc_projet_validity.add_shortnames()
+        ogc_projet_validity.set_project_short_name()
 
-            validator = QgsProjectServerValidator()
-            valid, _results = validator.validate(self.project)
-            logger.info(
-                f"Project has been detected : {'VALID' if valid else 'NOT valid'} "
-                "according to OGC validation."
-            )
+        validator = QgsProjectServerValidator()
+        valid, _results = validator.validate(self.project)
+        logger.info(
+            f"Project has been detected : {'VALID' if valid else 'NOT valid'} according to OGC validation."
+        )
 
-        if not self.check_project(lwc_version, with_gui, check_server, ignore_error):
+        if not self.check_project(with_gui, check_server, ignore_error):
             # Some blocking issues, we can not continue
             return None
 
@@ -509,15 +507,10 @@ class ProjectManager(LizmapProtocol):
                     return None
 
                 if key == "layouts":
-                    # The print combobox is removed
+                    # The print checkbox is replaced by the layout table
                     # Let's remove from the CFG file
-                    if lwc_version >= LwcVersions.Lizmap_3_7:
-                        with contextlib.suppress(KeyError):
-                            del liz2json["options"]["print"]
-                    else:
-                        # We do not want to save this table if it's less than LWC 3.7
-                        logger.info("Skipping the 'layout' table because version is less than LWC 3.7")
-                        continue
+                    with contextlib.suppress(KeyError):
+                        del liz2json["options"]["print"]
 
                 if key == "dxfExport":
                     # Store DXF export data to be processed during layer building loop
@@ -694,50 +687,8 @@ class ProjectManager(LizmapProtocol):
                     # TODO check media or ../media
                     pass
 
-                if key in ("legend_image_option", "noLegendImage"):
-                    if layer_options.get("legend_image_option") and key == "noLegendImage":
-                        # Let's skip, the key is already saved
-                        continue
-
-                    if layer_options.get("noLegendImage") and key == "legend_image_option":
-                        # Let's skip, the key is already saved
-                        continue
-
-                    max_version = val.get("max_version")
-                    if max_version and lwc_version > max_version:
-                        # logger.info("Skipping key '{}' because of max_version.".format(key))
-                        continue
-
-                    min_version = val.get("min_version")
-                    if min_version and lwc_version < min_version:
-                        # logger.info("Skipping key '{}' because of min_version.".format(key))
-                        continue
-
-                    if key == "noLegendImage":
-                        # We take the value of legend_image_option
-                        property_value = str(False)
-                        if v["legend_image_option"] == "disabled":
-                            property_value = str(True)
-                        if v["legend_image_option"] == "expand_at_startup" and with_gui:
-                            # We keep False
-                            QMessageBox.warning(
-                                self.dlg,
-                                tr("Legend image"),
-                                tr(
-                                    'Be careful, the option "Expand at startup" for the layer '
-                                    '"{layer_name}" is not '
-                                    "available for your Lizmap Web Client target version {target}."
-                                ).format(layer_name=k, target=lwc_version.value)
-                                + "\n\n"
-                                + tr('Falling back to "Hide at startup" in the configuration file.')
-                                + "\n\n"
-                                + tr("This option is only available for Lizmap Web Client 3.6 and above."),
-                            )
-
-                    if isinstance(property_value, tuple):
-                        property_value = property_value[0]
-
-                    # logger.info("Saving {} = {} for layer {}".format(key, property_value, k))
+                if key == "legend_image_option" and isinstance(property_value, tuple):
+                    property_value = property_value[0]
 
                 layer_options[key] = property_value
 
@@ -831,7 +782,6 @@ class ProjectManager(LizmapProtocol):
 
     def check_project(
         self,
-        lwc_version: LwcVersions,
         with_gui: bool = True,
         check_server: bool = True,
         ignore_error: bool = False,
@@ -886,14 +836,11 @@ class ProjectManager(LizmapProtocol):
                 self.dlg.check_results.add_error(Error(source, checks.DuplicatedLayerNameOrGroup))
 
         # Layer ID as short name
-        if lwc_version >= LwcVersions.Lizmap_3_6:
-            use_layer_id, _ = self.project.readEntry("WMSUseLayerIDs", "/")
-            if as_boolean(use_layer_id):
-                self.dlg.check_results.add_error(
-                    Error(Path(self.project.fileName()).name, checks.WmsUseLayerIds)
-                )
+        use_layer_id, _ = self.project.readEntry("WMSUseLayerIDs", "/")
+        if as_boolean(use_layer_id):
+            self.dlg.check_results.add_error(Error(Path(self.project.fileName()).name, checks.WmsUseLayerIds))
 
-        if lwc_version >= LwcVersions.Lizmap_3_7 and with_gui:
+        if with_gui:
             # To remove soon, after a few versions of LWC 3.7
             json_meta = self.dlg.current_server_info(ServerComboData.JsonMetadata.value)
             impacted_versions = ("3.7.0", "3.7.1", "3.7.2", "3.7.3")
@@ -1374,11 +1321,10 @@ class ProjectManager(LizmapProtocol):
 
     def check_project_clicked(self):
         """Launch the check on the current project."""
-        lwc_version = self.lwc_version
         # Let's trigger UI refresh according to latest releases, if it wasn't available on startup
         self.lwc_version_changed()
         with OverrideCursor(Qt.CursorShape.WaitCursor):
-            self.check_project(lwc_version)
+            self.check_project()
 
     def clean_project(self):
         """Clean a little the QGIS project.
