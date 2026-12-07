@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import json
 import os
@@ -52,13 +51,14 @@ from ..toolbelt.layer import (
 from ..widgets.project_tools import (
     is_layer_wms_excluded,
 )
-from .helpers import display_error, string_to_list
+from .helpers import display_error
 
 if TYPE_CHECKING:
     from qgis.gui import QgisInterface
 
     from ..config import GlobalOptionsDefinitions, LayerOptionDefinitions
     from ..dialogs.main import LizmapDialog
+    from ..widgets.layer_section import LayerOptionsSection
 
 
 class LizmapProtocol(Protocol):
@@ -70,6 +70,7 @@ class LizmapProtocol(Protocol):
 
     global_options: GlobalOptionsDefinitions
     layer_options_list: LayerOptionDefinitions
+    layer_section: LayerOptionsSection
 
     @property
     def lwc_version(self) -> LwcVersions: ...
@@ -379,80 +380,24 @@ class LayerTreeManager(LizmapProtocol):
         else:
             self.enable_check_box_in_layer_tab(False)
 
-        self.reset_relation_display_radios()
-
         # i_key can be either a layer name or a group name
         if i_key:
             # get information about the layer or the group from the layerList dictionary
             selected_item = self._layerList[i_key]
 
-            # set options
-            for key, val in self.layer_options_list.items():
-                if val.get("widget"):
-                    if val.get("tooltip"):
-                        val["widget"].setToolTip(val.get("tooltip"))
+            # Display the options, without saving them back
+            changed = self.layer_section.load(LayerConfig.from_dict(selected_item))
+            # Options changed by the rules of the panel, for instance a disabled checkbox is unchecked
+            for key in changed:
+                self.save_value_layer_group_data(key)
 
-                    if val["wType"] in ("text", "textarea"):
-                        if val["type"] == "list":
-                            data = selected_item[key]
-                            if isinstance(data, str):
-                                # It should be a list, but it has been temporary
-                                # a string during the dev process
-                                data = [data]
-                            text = ",".join(data)
-                        else:
-                            text = selected_item[key]
-                        if val["wType"] == "text":
-                            val["widget"].setText(text)
-                        else:
-                            # Abstract is the only textarea
-                            val["widget"].setPlainText(text)
-                    elif val["wType"] == "spinbox":
-                        val["widget"].setValue(int(selected_item[key]))
-                    elif val["wType"] in ("checkbox", "radio"):
-                        val["widget"].setChecked(selected_item[key])
-                        children = val.get("children")
-                        if children:
-                            exclusive = val.get("exclusive", False)
-                            if exclusive:
-                                is_enabled = not selected_item[key]
-                            else:
-                                is_enabled = selected_item[key]
-                            self.layer_options_list[children]["widget"].setEnabled(is_enabled)
-                            if (
-                                not is_enabled
-                                and self.layer_options_list[children]["wType"] == "checkbox"
-                                and self.layer_options_list[children]["widget"].isChecked()
-                            ):
-                                self.layer_options_list[children]["widget"].setChecked(False)
-
-                    elif val["wType"] == "list":
-                        # New way with data, label, tooltip and icon
-                        index = val["widget"].findData(selected_item[key])
-
-                        if index < 0 and val.get("default"):
-                            # Get back to default
-                            index = val["widget"].findData(val["default"])
-
-                        val["widget"].setCurrentIndex(index)
-
-                    # deactivate wms checkbox if not needed
-                    if key == "externalWmsToggle":
-                        wms_enabled = self.get_item_wms_capability(selected_item)
-                        logger.debug(
-                            f"Selected layer '{selected_item}' return value for WMS capability "
-                            f"is '{wms_enabled}'"
-                        )
-                        if wms_enabled is not None:
-                            self.dlg.cbExternalWms.setEnabled(wms_enabled)
-                            if wms_enabled:
-                                self.dlg.cbExternalWms.toggled.connect(self.external_wms_toggled)
-                                self.external_wms_toggled()
-                            else:
-                                self.dlg.cbExternalWms.setChecked(False)
-                                with contextlib.suppress(TypeError):
-                                    # Raise TypeError if the object was not connected
-                                    self.dlg.cbExternalWms.toggled.disconnect(self.external_wms_toggled)
+            # The external WMS checkbox is only available for a WMS layer
+            wms_enabled = self.get_item_wms_capability(selected_item)
+            self.dlg.cbExternalWms.setEnabled(wms_enabled)
+            if not wms_enabled:
+                # The change is saved with the signal of the checkbox
+                self.dlg.cbExternalWms.setChecked(False)
+            self.external_wms_toggled()
 
             layer = self._current_selected_layer()  # It can be a layer or a group
 
@@ -500,28 +445,8 @@ class LayerTreeManager(LizmapProtocol):
                 self.dlg.relation_stacked_widget.setCurrentWidget(self.dlg.page_display_relation)
 
         else:
-            # set default values for this layer/group
-            for key, val in self.layer_options_list.items():
-                if val.get("widget"):
-                    if val["wType"] in ("text", "textarea"):
-                        if isinstance(val["default"], (list, tuple)):
-                            text = ",".join(val["default"])
-                        else:
-                            text = val["default"]
-                        if val["wType"] == "text":
-                            val["widget"].setText(text)
-                        else:
-                            # Abstract is the only textarea for now
-                            # We shouldn't have any default value, but let's support it
-                            val["widget"].setPlainText(text)
-                    elif val["wType"] == "spinbox":
-                        val["widget"].setValue(val["default"])
-                    elif val["wType"] in ("checkbox", "radio"):
-                        val["widget"].setChecked(val["default"])
-                    elif val["wType"] == "list":
-                        # New way with data, label, tooltip and icon
-                        index = val["widget"].findData(val["default"])
-                        val["widget"].setCurrentIndex(index)
+            # Default values, nothing is selected
+            self.layer_section.load(LayerConfig())
 
         self.enable_popup_source_button()
         self.dlg.follow_map_theme_toggled()
@@ -547,30 +472,9 @@ class LayerTreeManager(LizmapProtocol):
             if isinstance(layer, QgsVectorLayer) and not layer.isSpatial():
                 self.layer_options_list["toggled"]["widget"].setEnabled(False)
 
-    def reset_relation_display_radios(self):
-        """Check the "No children displayed" radio button, without saving anything.
-
-        The relation radio buttons are auto-exclusive: Qt refuses to uncheck the checked one with
-        setChecked(False). Without this reset, the option of the previously selected layer stays
-        checked in the UI, and clicking on it for the new layer does not save anything.
-        """
-        radios = (
-            self.dlg.children_no_display,
-            self.dlg.children_lizmap_features_table,
-            self.dlg.popup_display_children,
-        )
-        # Block signals, so the previous values are not saved in the newly selected layer
-        for radio in radios:
-            radio.blockSignals(True)
-        self.dlg.children_no_display.setChecked(True)
-        for radio in radios:
-            radio.blockSignals(False)
-
     def enable_check_box_in_layer_tab(self, value: bool):
         """Enable/Disable checkboxes and fields of the Layer tab."""
-        for key, item in self.layer_options_list.items():
-            if item.get("widget") and key != "sourceProject":
-                item["widget"].setEnabled(value)
+        self.layer_section.set_enabled(value, excluded=("sourceProject",))
         self.dlg.btConfigurePopup.setEnabled(value)
         self.dlg.btQgisPopupFromForm.setEnabled(value)
         self.dlg.button_generate_html_table.setEnabled(value)
@@ -710,60 +614,20 @@ class LayerTreeManager(LizmapProtocol):
         return self.project.mapLayers().get(my_id, None)
 
     def save_value_layer_group_data(self, key: str):
-        """Save the new value from the UI in the global layer property self._layerList.
+        """Save the value of an option from the UI in the selected layer or group of self._layerList.
 
-        Function called the corresponding UI widget has sent changed signal.
+        Called when the user changes the widget of the option.
+
+        :param key: The option name.
         """
         key = str(key)
         layer_or_group_text = self._current_selected_item_in_config()
         if not layer_or_group_text:
             return
 
-        # get the definition for this property
-        layer_option = self.layer_options_list[key]
-        # modify the property for the selected item
-        if layer_option["wType"] == "text":
-            text = layer_option["widget"].text()
-            if layer_option["type"] == "list":
-                text = string_to_list(text)
-            self._layerList[layer_or_group_text][key] = text
-            self.set_layer_metadata(layer_or_group_text, key)
-        elif layer_option["wType"] == "textarea":
-            self._layerList[layer_or_group_text][key] = layer_option["widget"].toPlainText()
-            self.set_layer_metadata(layer_or_group_text, key)
-        elif layer_option["wType"] == "spinbox":
-            self._layerList[layer_or_group_text][key] = layer_option["widget"].value()
-        elif layer_option["wType"] in ("checkbox", "radio"):
-            checked = layer_option["widget"].isChecked()
-            self._layerList[layer_or_group_text][key] = checked
-            children = layer_option.get("children")
-            if children:
-                exclusive = layer_option.get("exclusive", False)
-                if exclusive:
-                    is_enabled = not checked
-                else:
-                    is_enabled = checked
-                self.layer_options_list[children]["widget"].setEnabled(is_enabled)
-                if (
-                    not is_enabled
-                    and self.layer_options_list[children]["wType"] == "checkbox"
-                    and self.layer_options_list[children]["widget"].isChecked()
-                ):
-                    self.layer_options_list[children]["widget"].setChecked(False)
-        elif layer_option["wType"] == "list":
-            # New way with data, label, tooltip and icon
-            datas = [j[0] for j in layer_option["list"]]
-            self._layerList[layer_or_group_text][key] = datas[layer_option["widget"].currentIndex()]
-
-        # Deactivate the "exclude" widget if necessary
-        if (
-            "exclude" in layer_option
-            and layer_option["wType"] == "checkbox"
-            and layer_option["widget"].isChecked()
-            and layer_option["exclude"]["widget"].isChecked()
-        ):
-            layer_option["exclude"]["widget"].setChecked(False)
-            self._layerList[layer_or_group_text][layer_option["exclude"]["key"]] = False
+        # The rules between the options are applied by the section
+        self._layerList[layer_or_group_text][key] = self.layer_section.value(key)
+        self.set_layer_metadata(layer_or_group_text, key)
 
     def set_layer_metadata(self, layer_or_group: str, key: str):
         """Set the title/abstract/link QGIS metadata when the corresponding item is changed

@@ -94,6 +94,7 @@ from lizmap.table_manager.base import TableManager
 from lizmap.table_manager.dxf_export import TableManagerDxfExport
 from lizmap.table_manager.layouts import TableManagerLayouts
 from lizmap.table_manager.portfolio import TableManagerPortfolio
+from lizmap.widgets.layer_section import LayerOptionsSection
 from lizmap.widgets.project_tools import (
     is_layer_published_wfs,
 )
@@ -210,6 +211,8 @@ class Lizmap(
         # Initialize global options
         self.global_options = global_options(self.dlg, lizmap_config)
         self.layer_options_list = layer_options(self.dlg, lizmap_config, self.global_options)
+        # The widgets of the layer options in the "Layers" panel
+        self.layer_section = LayerOptionsSection(self.layer_options_list, self.dlg.children_no_display)
 
         # Must only be used in tests
         # In production, version is coming from the UI, according to the current server selected
@@ -311,25 +314,9 @@ class Lizmap(
         font.setUnderline(True)
         form_popup.setFont(font)
 
-        # Connect widget signals to setLayerProperty method depending on widget type
-        for key, item in self.layer_options_list.items():
-            if item.get("widget"):
-                control = item["widget"]
-                slot = partial(self.save_value_layer_group_data, key)
-                if item["wType"] in ("text", "spinbox"):
-                    control.editingFinished.connect(slot)
-                elif item["wType"] == "textarea":
-                    control.textChanged.connect(slot)
-                elif item["wType"] == "checkbox":
-                    control.stateChanged.connect(slot)
-                elif item["wType"] == "radio":
-                    control.toggled.connect(slot)
-                elif item["wType"] == "list":
-                    control.currentIndexChanged.connect(slot)
-                elif item["wType"] == "layers":
-                    control.layerChanged.connect(slot)
-                elif item["wType"] == "fields":
-                    control.fieldChanged.connect(slot)
+        # Save each option of the layer or the group changed by the user
+        self.layer_section.connect(self.save_value_layer_group_data)
+        self.dlg.cbExternalWms.toggled.connect(self.external_wms_toggled)
 
         self.initialize_base_layers()
 
