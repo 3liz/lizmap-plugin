@@ -34,6 +34,7 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from .. import logger
+from ..config.layer_config import LayerConfig
 from ..definitions.definitions import (
     DURATION_WARNING_BAR,
     Html,
@@ -41,7 +42,7 @@ from ..definitions.definitions import (
     LwcVersions,
     PredefinedGroup,
 )
-from ..toolbelt.convert import ambiguous_to_bool, as_boolean, cast_to_group, cast_to_layer
+from ..toolbelt.convert import cast_to_group, cast_to_layer
 from ..toolbelt.i18n import tr
 from ..toolbelt.layer import (
     get_layer_wms_parameters,
@@ -199,17 +200,22 @@ class LayerTreeManager(LizmapProtocol):
         return json_layers
 
     def set_tree_item_data(self, myDic: dict, item_type: str, item_key: str, json_layers: dict):
-        """Define default data or data from previous configuration for one item (layer or group)
-        Used in the method populateLayerTree
+        """Define the data of one item (layer or group) in the layer tree.
+
+        The default values come from the QGIS layer if possible, then they are overridden by the
+        CFG file. Used in the method populate_layer_tree.
+
+        :param myDic: The data of all items, the item is updated in place.
+        :param item_type: "group" or "layer".
+        :param item_key: The layer ID or the group name.
+        :param json_layers: The "layers" section of the CFG file.
         """
         # Type : group or layer
         myDic[item_key]["type"] = item_type
 
         # DEFAULT VALUES : generic default values for layers and group
         myDic[item_key]["name"] = item_key
-        for key, item in self.layer_options_list.items():
-            myDic[item_key][key] = item["default"]
-        myDic[item_key]["title"] = myDic[item_key]["name"]
+        config = LayerConfig(title=item_key)
 
         # DEFAULT VALUES : layers have got more precise data
         keep_metadata = False
@@ -217,6 +223,7 @@ class LayerTreeManager(LizmapProtocol):
             layer = self.get_qgis_layer_by_id(item_key)
             # layer corrupted ?
             if not layer:
+                myDic[item_key].update(config.to_dict())
                 error_msg = tr("The layer '{}' seems invalid. Check the layer configuration.").format(
                     item_key
                 )
@@ -226,76 +233,37 @@ class LayerTreeManager(LizmapProtocol):
             # layer name
             myDic[item_key]["name"] = layer.name()
             # title and abstract
-            myDic[item_key]["title"] = layer.name()
+            config.title = layer.name()
             if layer_property(layer, LayerProperties.Title):
-                myDic[item_key]["title"] = layer_property(layer, LayerProperties.Title)
+                config.title = layer_property(layer, LayerProperties.Title)
                 keep_metadata = True
             if layer_property(layer, LayerProperties.Abstract):
-                myDic[item_key]["abstract"] = layer_property(layer, LayerProperties.Abstract)
+                config.abstract = layer_property(layer, LayerProperties.Abstract)
                 keep_metadata = True
 
-            if not myDic[item_key]["link"]:
-                myDic[item_key]["link"] = layer_property(layer, LayerProperties.DataUrl)
-
-            # hide non geo layers (csv, etc.)
-            # if layer.type() == 0:
-            #    if layer.geometryType() == 4:
-            #        self.l display = False
+            if not config.link:
+                config.link = layer_property(layer, LayerProperties.DataUrl)
 
             # layer scale visibility
             if layer.hasScaleBasedVisibility():
-                myDic[item_key]["minScale"] = layer.maximumScale()
-                myDic[item_key]["maxScale"] = layer.minimumScale()
-            # toggled : check if layer is toggled in qgis legend
-            # myDic[itemKey]['toggled'] = layer.self.iface.legendInterface().isLayerVisible(layer)
-            myDic[item_key]["toggled"] = False
+                config.minScale = int(layer.maximumScale())
+                config.maxScale = int(layer.minimumScale())
+            # toggled : not read from the QGIS legend
+            config.toggled = False
             # group as layer : always False obviously because it is already a layer
-            myDic[item_key]["groupAsLayer"] = False
+            config.groupAsLayer = False
             # embedded layer ?
             from_project = self.project.layerIsEmbedded(item_key)
             if os.path.exists(from_project):
-                p_name = os.path.splitext(os.path.basename(from_project))[0]
-                myDic[item_key]["sourceProject"] = p_name
+                config.sourceProject = os.path.splitext(os.path.basename(from_project))[0]
 
         # OVERRIDE DEFAULT FROM CONFIGURATION FILE
-        if myDic[item_key]["name"] in json_layers:
-            json_key = myDic[item_key]["name"]
+        json_key = myDic[item_key]["name"]
+        if json_key in json_layers:
             logger.info(f"Reading configuration from dictionary for layer {json_key}")
-            # loop through layer options to override
-            for key, item in self.layer_options_list.items():
-                # override only for ui widgets
-                if item.get("widget") and key in json_layers[json_key]:
-                    # checkboxes
-                    if item["wType"] in ("checkbox", "radio"):
-                        myDic[item_key][key] = as_boolean(json_layers[json_key][key])
-                    # spin box
-                    elif item["wType"] == "spinbox":
-                        if json_layers[json_key][key] != "":
-                            myDic[item_key][key] = json_layers[json_key][key]
-                    # text inputs
-                    elif item["wType"] in ("text", "textarea"):
-                        if json_layers[json_key][key] != "":
-                            if item.get("isMetadata"):  # title and abstract
-                                if not keep_metadata:
-                                    myDic[item_key][key] = json_layers[json_key][key]
-                            else:
-                                myDic[item_key][key] = json_layers[json_key][key]
-                    # lists
-                    elif item["wType"] == "list":
-                        # New way with data, label, tooltip and icon
-                        datas = [j[0] for j in item["list"]]
-                        if json_layers[json_key][key] in datas:
-                            myDic[item_key][key] = json_layers[json_key][key]
+            config = config.updated_from_cfg(json_layers[json_key], keep_metadata)
 
-                # popupContent
-                if key == "popupTemplate" and key in json_layers[json_key]:
-                    myDic[item_key][key] = json_layers[json_key][key]
-
-            # CFG written for LWC 3.5 and before: the legend image was a boolean "noLegendImage".
-            # It has the priority over "legend_image_option", as before.
-            if "noLegendImage" in json_layers[json_key]:
-                no_legend_image = ambiguous_to_bool(json_layers[json_key]["noLegendImage"])
-                myDic[item_key]["legend_image_option"] = "disabled" if no_legend_image else "hide_at_startup"
+        myDic[item_key].update(config.to_dict())
 
     def process_node(
         self,
