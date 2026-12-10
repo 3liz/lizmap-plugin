@@ -184,6 +184,9 @@ def represent_traces(data: dict) -> str:
             if trace.get("trace_axis") == TraceAxis.Secondary.value["data"]:
                 html += f"({tr('secondary axis')}) "
 
+            if trace.get("trace_axis_reversed"):
+                html += f"({tr('reversed axis')}) "
+
             trace_unit = trace.get("trace_unit")
             if trace_unit:
                 html += f"{trace_unit} "
@@ -271,6 +274,7 @@ class DatavizDefinitions(BaseDefinitions):
                 "trace_type",
                 "trace_aggregation",
                 "trace_axis",
+                "trace_axis_reversed",
                 "trace_unit",
                 "color",
                 "colorfield",
@@ -334,6 +338,18 @@ class DatavizDefinitions(BaseDefinitions):
                 "for values having another unit or another order of magnitude than the other traces."
             ),
             # The secondary axis is available since LWC 3.11
+            "version": LwcVersions.Lizmap_3_11,
+        }
+        self._layer_config["trace_axis_reversed"] = {
+            "plural": "trace_axis_reversed{}",
+            "type": InputType.CheckBox,
+            "header": tr("Reversed axis"),
+            "default": False,
+            "tooltip": tr(
+                "Reverse the value axis of the trace, the values increasing downwards: for example "
+                "bars hanging from the top of the chart for the rain, above a line for the temperature."
+            ),
+            # The reversed axis is available since LWC 3.11
             "version": LwcVersions.Lizmap_3_11,
         }
         self._layer_config["trace_unit"] = {

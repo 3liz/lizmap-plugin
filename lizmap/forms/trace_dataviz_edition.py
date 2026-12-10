@@ -21,6 +21,7 @@ from lizmap.definitions.dataviz import (
 from lizmap.definitions.definitions import LwcVersions
 from lizmap.forms.base_edition_dialog import fill_list_widget
 from lizmap.qt_style_sheets import NEW_FEATURE_CSS
+from lizmap.toolbelt.convert import as_boolean
 from lizmap.toolbelt.i18n import tr
 from lizmap.toolbelt.resources import load_ui
 
@@ -147,6 +148,7 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         self.config.add_layer_widget("trace_type", self.trace_type)
         self.config.add_layer_widget("trace_aggregation", self.trace_aggregation)
         self.config.add_layer_widget("trace_axis", self.trace_axis)
+        self.config.add_layer_widget("trace_axis_reversed", self.trace_axis_reversed)
         self.config.add_layer_widget("trace_unit", self.trace_unit)
         self.config.add_layer_widget("colorfield", self.color_field)
         self.config.add_layer_widget("color", self.color)
@@ -176,6 +178,8 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         # The value axis can be chosen in the same charts, the unit also in a pie chart
         self.label_trace_axis.setVisible(self.has_trace_type())
         self.trace_axis.setVisible(self.has_trace_type())
+        self.trace_axis_reversed.setVisible(self.has_trace_type())
+        self.trace_axis_reversed.setToolTip(self.config.layer_config["trace_axis_reversed"]["tooltip"])
         self.label_trace_unit.setVisible(self.has_unit())
         self.trace_unit.setVisible(self.has_unit())
         self.trace_unit.setPlaceholderText(tr('For example "mm" or "°C"'))
@@ -235,7 +239,9 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         """
         for definition in self.config.layer_config.values():
             version = definition.get("version")
-            label = definition.get("label")
+            # A checkbox has no label: the checkbox itself is highlighted
+            widget = definition.get("widget") if definition["type"] == InputType.CheckBox else None
+            label = definition.get("label") or widget
             if not version or not label:
                 continue
             label.setStyleSheet(NEW_FEATURE_CSS if self._lwc_version < version else "")
@@ -353,6 +359,9 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
                     value = ""
                 else:
                     value = widget.color().name()
+            elif definition["type"] == InputType.CheckBox:
+                # The axis is not reversed if the chart has no axis option
+                value = definition["widget"].isChecked() and self.has_trace_type()
             elif definition["type"] == InputType.Text:
                 value = definition["widget"].text().strip()
                 # No unit if the chart does not display it
@@ -383,6 +392,8 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
                     definition["widget"].setColor(color)
                 else:
                     definition["widget"].setToNull()
+            elif definition["type"] == InputType.CheckBox:
+                definition["widget"].setChecked(as_boolean(value) if value else False)
             elif definition["type"] == InputType.Text:
                 definition["widget"].setText(value if value else "")
             elif definition["type"] == InputType.List:

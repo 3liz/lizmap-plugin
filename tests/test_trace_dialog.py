@@ -118,6 +118,7 @@ class TestTraceDialog(TestCase):
         expected["trace_type"] = ""
         expected["trace_aggregation"] = "sum"
         expected["trace_axis"] = ""
+        expected["trace_axis_reversed"] = False
         expected["trace_unit"] = ""
         expected["color"] = "#086fa1"
         expected["colorfield"] = ""
@@ -131,6 +132,7 @@ class TestTraceDialog(TestCase):
         data["trace_type"] = ""
         data["trace_aggregation"] = "count"
         data["trace_axis"] = ""
+        data["trace_axis_reversed"] = False
         data["trace_unit"] = ""
         data["color"] = "#aabbcc"
         data["colorfield"] = ""
@@ -165,6 +167,7 @@ class TestTraceDialog(TestCase):
         data["trace_type"] = "scatter"
         data["trace_aggregation"] = "avg"
         data["trace_axis"] = "secondary"
+        data["trace_axis_reversed"] = True
         data["trace_unit"] = "°C"
         data["color"] = "#aabbcc"
         data["colorfield"] = ""
@@ -190,6 +193,16 @@ class TestTraceDialog(TestCase):
         data = dialog.save_form()
         self.assertEqual("mm", data["trace_unit"])
         self.assertEqual("", data["trace_axis"])
+
+        # No reversed axis in a pie chart
+        dialog.trace_axis_reversed.setChecked(True)
+        self.assertFalse(dialog.save_form()["trace_axis_reversed"])
+
+        # A reversed axis in a bar chart, read as a boolean from the configuration
+        dialog = TraceDatavizEditionDialog(None, layer, GraphType.Bar, [])
+        dialog.load_form(OrderedDict(y_field="name", trace_axis_reversed="True"))
+        self.assertTrue(dialog.trace_axis_reversed.isChecked())
+        self.assertTrue(dialog.save_form()["trace_axis_reversed"])
 
         # A polar or a sunburst chart: a unit
         for graph in (GraphType.Polar, GraphType.Sunburst):
@@ -280,6 +293,7 @@ class TestTraceDialog(TestCase):
         assert dialog.label_trace_name.styleSheet() == NEW_FEATURE_CSS
         assert dialog.label_trace_axis.styleSheet() == NEW_FEATURE_CSS
         assert dialog.label_trace_unit.styleSheet() == NEW_FEATURE_CSS
+        assert dialog.trace_axis_reversed.styleSheet() == NEW_FEATURE_CSS
         # The other settings are available
         assert dialog.label_y_field.styleSheet() == ""
 

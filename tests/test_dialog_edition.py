@@ -111,6 +111,7 @@ class TestEditionDialog(TestCase):
                 "trace_type": "bar",
                 "trace_aggregation": "sum",
                 "trace_axis": "secondary",
+                "trace_axis_reversed": True,
                 "trace_unit": "km",
                 "y_field": "distance",
                 "z_field": "",
@@ -122,6 +123,7 @@ class TestEditionDialog(TestCase):
                 "trace_type": "",
                 "trace_aggregation": "count",
                 "trace_axis": "primary",
+                "trace_axis_reversed": False,
                 "trace_unit": "",
                 "y_field": "cat_name",
                 "z_field": "",
@@ -154,6 +156,8 @@ class TestEditionDialog(TestCase):
         trace = dialog._trace_row_data(0)
         self.assertEqual("", trace["trace_type"])
         self.assertEqual("", trace["trace_axis"])
+        self.assertFalse(trace["trace_axis_reversed"])
+        assert dialog.traces.isColumnHidden(items.index("trace_axis_reversed"))
         self.assertEqual("km", trace["trace_unit"])
 
         # A histogram does not display the unit
