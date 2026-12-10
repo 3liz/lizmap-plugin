@@ -110,6 +110,8 @@ class TestEditionDialog(TestCase):
                 "trace_name": "Distance",
                 "trace_type": "bar",
                 "trace_aggregation": "sum",
+                "trace_axis": "secondary",
+                "trace_unit": "km",
                 "y_field": "distance",
                 "z_field": "",
             },
@@ -119,6 +121,8 @@ class TestEditionDialog(TestCase):
                 "trace_name": "",
                 "trace_type": "",
                 "trace_aggregation": "count",
+                "trace_axis": "primary",
+                "trace_unit": "",
                 "y_field": "cat_name",
                 "z_field": "",
             },
@@ -137,10 +141,25 @@ class TestEditionDialog(TestCase):
         column = dialog.config.layer_config["traces"]["items"].index("trace_type")
         assert not dialog.traces.isColumnHidden(column)
 
-        # A pie chart does not combine trace types: the column is hidden, and the type is not saved
+        # The trace data, without the edited trace, to suggest the axis
+        self.assertListEqual([data[1]], dialog._other_traces(0))
+
+        # A pie chart does not combine trace types: the columns are hidden, and the type and
+        # axis are not saved. The unit is kept.
         dialog.type_graph.setCurrentIndex(dialog.type_graph.findData("pie"))
         assert dialog.traces.isColumnHidden(column)
-        self.assertEqual("", dialog._trace_row_data(0)["trace_type"])
+        items = dialog.config.layer_config["traces"]["items"]
+        assert dialog.traces.isColumnHidden(items.index("trace_axis"))
+        assert not dialog.traces.isColumnHidden(items.index("trace_unit"))
+        trace = dialog._trace_row_data(0)
+        self.assertEqual("", trace["trace_type"])
+        self.assertEqual("", trace["trace_axis"])
+        self.assertEqual("km", trace["trace_unit"])
+
+        # A histogram does not display the unit
+        dialog.type_graph.setCurrentIndex(dialog.type_graph.findData("histogram"))
+        assert dialog.traces.isColumnHidden(items.index("trace_unit"))
+        self.assertEqual("", dialog._trace_row_data(0)["trace_unit"])
 
     def test_dataviz_new_features_lwc_3_11(self):
         """Test the button to edit a trace is highlighted for a LWC version older than 3.11."""

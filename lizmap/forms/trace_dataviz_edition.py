@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 from collections import OrderedDict
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from qgis.core import Qgis
 from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import QDialog, QDialogButtonBox, QWidget
 
 from lizmap.definitions.base import InputType, InputTypeError
 from lizmap.definitions.dataviz import (
     COMBINABLE_GRAPH_TYPES,
+    UNIT_GRAPH_TYPES,
     AggregationType,
     DatavizDefinitions,
     GraphType,
+    TraceAxis,
 )
 from lizmap.definitions.definitions import LwcVersions
 from lizmap.forms.base_edition_dialog import fill_list_widget
@@ -31,6 +34,74 @@ __email__ = "info@3liz.org"
 
 CLASS = load_ui("ui_trace.ui")
 
+# The ratio between the orders of magnitude of two traces from which
+# the secondary axis is suggested
+MAGNITUDE_RATIO = 10
+
+
+def _as_number(value: Any) -> float | None:
+    """Convert a value returned by QGIS to a number.
+
+    :param value: The value, a number, a NULL value or any other value.
+    :return: The number, or None if the value is not a number
+    """
+    if isinstance(value, bool):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def values_magnitude(
+    layer: QgsVectorLayer | None,
+    y_field: str,
+    aggregation: str | None,
+    x_field: str,
+) -> float | None:
+    """Estimate the order of magnitude of the values of a trace.
+
+    The estimation only uses the statistics of the layer fields, given by the data provider.
+    Without aggregation, or with an aggregation giving a value of the field (average, maximum…),
+    it is the largest absolute value of the field. For a count or a sum, it is the
+    number of features or the sum of the values, divided by the number of distinct X values.
+
+    :param layer: The vector layer of the chart.
+    :param y_field: The Y field of the trace.
+    :param aggregation: The aggregation of the trace.
+    :param x_field: The X field of the chart, grouping the values for a count or a sum.
+    :return: The order of magnitude, or None if it can not be estimated
+    """
+    if not layer or not y_field:
+        return None
+    fields = layer.fields()
+    index = fields.indexFromName(y_field)
+    if index < 0:
+        return None
+
+    # Count or sum by X value: the mean value of a group
+    if aggregation in (AggregationType.Count.value["data"], AggregationType.Sum.value["data"]):
+        x_index = fields.indexFromName(x_field) if x_field else -1
+        if x_index < 0:
+            return None
+        groups = len(layer.uniqueValues(x_index))
+        if groups == 0:
+            return None
+        if aggregation == AggregationType.Count.value["data"]:
+            return layer.featureCount() / groups
+        if not fields.at(index).isNumeric():
+            return None
+        total, ok = layer.aggregate(Qgis.Aggregate.Sum, y_field)
+        total = _as_number(total) if ok else None
+        return abs(total) / groups if total is not None else None
+
+    # Otherwise, the largest absolute value of the field
+    if not fields.at(index).isNumeric():
+        return None
+    numbers = [_as_number(layer.minimumValue(index)), _as_number(layer.maximumValue(index))]
+    values = [abs(number) for number in numbers if number is not None]
+    return max(values) if values else None
+
 
 class TraceDatavizEditionDialog(QDialog, CLASS):
     def __init__(
@@ -40,6 +111,8 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         graph: GraphType,
         uniques: list[str],
         lwc_version: LwcVersions | None = None,
+        other_traces: list[dict] | None = None,
+        x_field: str = "",
     ):
         """Constructor of the dialog to add or edit a trace of a chart.
 
@@ -49,12 +122,18 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         :param uniques: The Y fields already used by the other traces of the chart.
         :param lwc_version: The target Lizmap Web Client version, used to highlight the
             settings which are not available in this version. The latest version if None.
+        :param other_traces: The other traces of the chart, to suggest the secondary axis.
+        :param x_field: The X field of the chart, to estimate the values of a count or a sum.
         """
         super().__init__(parent)
         self.config = DatavizDefinitions()
         self._graph = graph
         self._layer = layer
         self.uniques = uniques
+        self._other_traces = other_traces if other_traces else []
+        self._x_field = x_field
+        # Cache of the orders of magnitude, by Y field and aggregation
+        self._magnitudes: dict[tuple[str, str | None], float | None] = {}
         self._lwc_version = lwc_version if lwc_version else LwcVersions.latest()
         self.setupUi(self)
         self.setWindowTitle(tr("Dataviz Trace"))
@@ -67,6 +146,8 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         self.config.add_layer_widget("trace_name", self.trace_name)
         self.config.add_layer_widget("trace_type", self.trace_type)
         self.config.add_layer_widget("trace_aggregation", self.trace_aggregation)
+        self.config.add_layer_widget("trace_axis", self.trace_axis)
+        self.config.add_layer_widget("trace_unit", self.trace_unit)
         self.config.add_layer_widget("colorfield", self.color_field)
         self.config.add_layer_widget("color", self.color)
         self.config.add_layer_widget("z_field", self.z_field)
@@ -75,6 +156,8 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         self.config.add_layer_label("trace_name", self.label_trace_name)
         self.config.add_layer_label("trace_type", self.label_trace_type)
         self.config.add_layer_label("trace_aggregation", self.label_trace_aggregation)
+        self.config.add_layer_label("trace_axis", self.label_trace_axis)
+        self.config.add_layer_label("trace_unit", self.label_trace_unit)
         self.config.add_layer_label("colorfield", self.label_color)
         self.config.add_layer_label("z_field", self.label_z_field)
 
@@ -82,12 +165,28 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         # does not inherit from BaseEditionDialog, which fills the lists in setup_ui()
         fill_list_widget(self.trace_type, self.config.layer_config["trace_type"])
         fill_list_widget(self.trace_aggregation, self.config.layer_config["trace_aggregation"])
+        fill_list_widget(self.trace_axis, self.config.layer_config["trace_axis"])
 
         # The trace type can be chosen only in the charts combining several trace types,
         # the type of the chart is selected by default
         self.label_trace_type.setVisible(self.has_trace_type())
         self.trace_type.setVisible(self.has_trace_type())
         self._select_chart_trace_type()
+
+        # The value axis can be chosen in the same charts, the unit also in a pie chart
+        self.label_trace_axis.setVisible(self.has_trace_type())
+        self.trace_axis.setVisible(self.has_trace_type())
+        self.label_trace_unit.setVisible(self.has_unit())
+        self.trace_unit.setVisible(self.has_unit())
+        self.trace_unit.setPlaceholderText(tr('For example "mm" or "°C"'))
+        self.trace_unit.setToolTip(self.config.layer_config["trace_unit"]["tooltip"])
+
+        # The secondary axis is suggested for values of another order of magnitude
+        self.axis_suggestion.setStyleSheet("QLabel { font-style: italic; }")
+        self.axis_suggestion.setVisible(False)
+        self.y_field.fieldChanged.connect(self.check_axis_suggestion)
+        self.trace_aggregation.currentIndexChanged.connect(self.check_axis_suggestion)
+        self.trace_axis.currentIndexChanged.connect(self.check_axis_suggestion)
 
         self.y_field.setAllowEmptyFieldName(False)
         self.trace_name.setPlaceholderText(tr("Alias of the Y field by default"))
@@ -126,6 +225,7 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         self.color.setVisible(not histo_2d)
 
         self.version_lwc()
+        self.check_axis_suggestion()
 
     def version_lwc(self) -> None:
         """Highlight the labels of the settings which are not available in the target LWC version.
@@ -154,6 +254,65 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         index = self.trace_type.findData(self._graph.value["data"])
         if index >= 0:
             self.trace_type.setCurrentIndex(index)
+
+    def has_unit(self) -> bool:
+        """Tell if the unit of the values of the trace can be given.
+
+        :return: True if the chart type displays the unit
+        """
+        return self._graph in UNIT_GRAPH_TYPES
+
+    def _magnitude(self, y_field: str, aggregation: str | None) -> float | None:
+        """Get the order of magnitude of the values of a trace, computed only once.
+
+        :param y_field: The Y field of the trace.
+        :param aggregation: The aggregation of the trace.
+        :return: The order of magnitude, or None if it can not be estimated
+        """
+        key = (y_field, aggregation)
+        if key not in self._magnitudes:
+            self._magnitudes[key] = values_magnitude(self._layer, y_field, aggregation, self._x_field)
+        return self._magnitudes[key]
+
+    def axis_suggested(self) -> bool:
+        """Tell if the secondary axis should be suggested for the trace.
+
+        It is suggested if the trace is on the primary axis, and if its values have another
+        order of magnitude than the values of another trace on the primary axis.
+
+        :return: True if the secondary axis is suggested
+        """
+        if not self.has_trace_type():
+            return False
+        if self.trace_axis.currentData() == TraceAxis.Secondary.value["data"]:
+            return False
+
+        magnitude = self._magnitude(self.y_field.currentField(), self.trace_aggregation.currentData())
+        if not magnitude:
+            return False
+
+        # Compare with the other traces on the primary axis
+        for trace in self._other_traces:
+            if trace.get("trace_axis") == TraceAxis.Secondary.value["data"]:
+                continue
+            other = self._magnitude(trace.get("y_field", ""), trace.get("trace_aggregation") or None)
+            if not other:
+                continue
+            if max(magnitude, other) / min(magnitude, other) >= MAGNITUDE_RATIO:
+                return True
+        return False
+
+    def check_axis_suggestion(self) -> None:
+        """Show or hide the suggestion of the secondary axis."""
+        suggested = self.axis_suggested()
+        self.axis_suggestion.setVisible(suggested)
+        if suggested:
+            self.axis_suggestion.setText(
+                tr(
+                    "The values of this trace have another order of magnitude than the other traces "
+                    "on the primary axis: the secondary axis is advised."
+                )
+            )
 
     def check_y_color_field(self):
         """Enable or disable the color input."""
@@ -196,10 +355,13 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
                     value = widget.color().name()
             elif definition["type"] == InputType.Text:
                 value = definition["widget"].text().strip()
+                # No unit if the chart does not display it
+                if key == "trace_unit" and not self.has_unit():
+                    value = ""
             elif definition["type"] == InputType.List:
                 value = definition["widget"].currentData()
                 # No trace type if the chart does not combine several trace types
-                if key == "trace_type" and not self.has_trace_type():
+                if key in ("trace_type", "trace_axis") and not self.has_trace_type():
                     value = ""
             else:
                 raise InputTypeError(f'InputType "{definition["type"]}" not implemented')
@@ -232,6 +394,9 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
                 if key == "trace_type" and not value:
                     self._select_chart_trace_type()
                     continue
+                # An empty axis means the primary axis
+                if key == "trace_axis" and not value:
+                    value = TraceAxis.Primary.value["data"]
                 # Select the item with the saved value, keep the default otherwise
                 index = definition["widget"].findData(value)
                 if index >= 0:

@@ -96,8 +96,28 @@ class TraceType(Enum):
     }
 
 
-# The chart types in which each trace can have its own type
+@unique
+class TraceAxis(Enum):
+    """The value axis of a trace."""
+
+    Primary = {
+        "data": "primary",
+        "label": tr("Primary (left)"),
+        "tooltip": tr("The axis on the left, or at the bottom for horizontal bars"),
+    }
+    Secondary = {
+        "data": "secondary",
+        "label": tr("Secondary (right)"),
+        "tooltip": tr("The axis on the right, or at the top for horizontal bars"),
+    }
+
+
+# The chart types in which each trace can have its own type and its own value axis
 COMBINABLE_GRAPH_TYPES = (GraphType.Bar, GraphType.Scatter)
+
+# The chart types in which the unit of the values can be given, not the histograms
+# which display a number of features
+UNIT_GRAPH_TYPES = (GraphType.Bar, GraphType.Scatter, GraphType.Pie, GraphType.Polar, GraphType.Sunburst)
 
 
 @unique
@@ -160,6 +180,13 @@ def represent_traces(data: dict) -> str:
             trace_type = trace.get("trace_type")
             if trace_type:
                 html += f"[{trace_type}] "
+
+            if trace.get("trace_axis") == TraceAxis.Secondary.value["data"]:
+                html += f"({tr('secondary axis')}) "
+
+            trace_unit = trace.get("trace_unit")
+            if trace_unit:
+                html += f"{trace_unit} "
 
             trace_aggregation = trace.get("trace_aggregation")
             if trace_aggregation:
@@ -243,6 +270,8 @@ class DatavizDefinitions(BaseDefinitions):
                 "trace_name",
                 "trace_type",
                 "trace_aggregation",
+                "trace_axis",
+                "trace_unit",
                 "color",
                 "colorfield",
                 "z_field",
@@ -292,6 +321,31 @@ class DatavizDefinitions(BaseDefinitions):
                 "graph."
             ),
             # The aggregation by trace is available since LWC 3.11
+            "version": LwcVersions.Lizmap_3_11,
+        }
+        self._layer_config["trace_axis"] = {
+            "plural": "trace_axis{}",
+            "type": InputType.List,
+            "header": tr("Axis"),
+            "items": TraceAxis,
+            "default": TraceAxis.Primary,
+            "tooltip": tr(
+                'For a "bar" or a "scatter" chart, the trace can be displayed on a secondary axis, '
+                "for values having another unit or another order of magnitude than the other traces."
+            ),
+            # The secondary axis is available since LWC 3.11
+            "version": LwcVersions.Lizmap_3_11,
+        }
+        self._layer_config["trace_unit"] = {
+            "plural": "trace_unit{}",
+            "type": InputType.Text,
+            "header": tr("Unit"),
+            "default": "",
+            "tooltip": tr(
+                'The unit of the values, for example "mm" or "°C", displayed when hovering the chart, '
+                "in the legend and in the title of the axis if the chart has some."
+            ),
+            # The unit is available since LWC 3.11
             "version": LwcVersions.Lizmap_3_11,
         }
         self._layer_config["color"] = {
