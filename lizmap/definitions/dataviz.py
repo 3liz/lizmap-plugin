@@ -153,6 +153,10 @@ def represent_traces(data: dict) -> str:
         if y_field:
             html += f"<li>{y_field}: "
 
+            trace_name = trace.get("trace_name")
+            if trace_name:
+                html += f'"{trace_name}" '
+
             trace_type = trace.get("trace_type")
             if trace_type:
                 html += f"[{trace_type}] "
@@ -236,6 +240,7 @@ class DatavizDefinitions(BaseDefinitions):
             "tooltip": tr("Textual representations of traces"),
             "items": [
                 "y_field",
+                "trace_name",
                 "trace_type",
                 "trace_aggregation",
                 "color",
@@ -251,6 +256,18 @@ class DatavizDefinitions(BaseDefinitions):
             "header": tr("Y field"),
             "default": "",
             "tooltip": tr("The Y field of your graph."),
+        }
+        self._layer_config["trace_name"] = {
+            "plural": "trace_name{}",
+            "type": InputType.Text,
+            "header": tr("Name"),
+            "default": "",
+            "tooltip": tr(
+                "The name of the trace, displayed in the legend and when hovering the chart. "
+                "Empty means the alias of the Y field, or its name."
+            ),
+            # The name by trace is available since LWC 3.11
+            "version": LwcVersions.Lizmap_3_11,
         }
         self._layer_config["trace_type"] = {
             "plural": "trace_type{}",

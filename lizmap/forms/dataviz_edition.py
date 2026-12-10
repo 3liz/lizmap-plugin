@@ -188,7 +188,7 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
                 # Do not put if not cell, it might be False
                 raise CellError(f"Cell has no data ({row}, {i})")
 
-            if input_type in (InputType.Field, InputType.Color, InputType.List):
+            if input_type in (InputType.Field, InputType.Color, InputType.List, InputType.Text):
                 trace_data[sub_key] = cell
                 # No trace type if the chart does not combine several trace types
                 if sub_key == "trace_type" and not self._has_trace_type():
@@ -263,6 +263,11 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
                     index = self.layer.currentLayer().fields().indexFromName(value)
                     if index >= 0:
                         cell.setIcon(self.layer.currentLayer().fields().iconForField(index))
+
+            elif input_type == InputType.Text:
+                cell.setText(value)
+                cell.setData(Qt.ItemDataRole.UserRole, value)
+                cell.setData(Qt.ItemDataRole.ToolTipRole, value)
 
             elif input_type == InputType.Color:
                 cell.setText(value)
