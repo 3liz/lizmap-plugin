@@ -9,7 +9,12 @@ from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import QDialog, QDialogButtonBox, QWidget
 
 from lizmap.definitions.base import InputType, InputTypeError
-from lizmap.definitions.dataviz import AggregationType, DatavizDefinitions, GraphType
+from lizmap.definitions.dataviz import (
+    COMBINABLE_GRAPH_TYPES,
+    AggregationType,
+    DatavizDefinitions,
+    GraphType,
+)
 from lizmap.definitions.definitions import LwcVersions
 from lizmap.forms.base_edition_dialog import fill_list_widget
 from lizmap.qt_style_sheets import NEW_FEATURE_CSS
@@ -59,19 +64,28 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         self.z_field.setLayer(self._layer)
 
         self.config.add_layer_widget("y_field", self.y_field)
+        self.config.add_layer_widget("trace_type", self.trace_type)
         self.config.add_layer_widget("trace_aggregation", self.trace_aggregation)
         self.config.add_layer_widget("colorfield", self.color_field)
         self.config.add_layer_widget("color", self.color)
         self.config.add_layer_widget("z_field", self.z_field)
 
         self.config.add_layer_label("y_field", self.label_y_field)
+        self.config.add_layer_label("trace_type", self.label_trace_type)
         self.config.add_layer_label("trace_aggregation", self.label_trace_aggregation)
         self.config.add_layer_label("colorfield", self.label_color)
         self.config.add_layer_label("z_field", self.label_z_field)
 
-        # Fill the aggregation list: unlike the parent dialog, this dialog does
-        # not inherit from BaseEditionDialog, which fills the lists in setup_ui()
+        # Fill the trace type and aggregation lists: unlike the parent dialog, this dialog
+        # does not inherit from BaseEditionDialog, which fills the lists in setup_ui()
+        fill_list_widget(self.trace_type, self.config.layer_config["trace_type"])
         fill_list_widget(self.trace_aggregation, self.config.layer_config["trace_aggregation"])
+
+        # The trace type can be chosen only in the charts combining several trace types,
+        # the type of the chart is selected by default
+        self.label_trace_type.setVisible(self.has_trace_type())
+        self.trace_type.setVisible(self.has_trace_type())
+        self._select_chart_trace_type()
 
         self.y_field.setAllowEmptyFieldName(False)
         self.color_field.setAllowEmptyFieldName(True)
@@ -122,6 +136,21 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
                 continue
             label.setStyleSheet(NEW_FEATURE_CSS if self._lwc_version < version else "")
 
+    def has_trace_type(self) -> bool:
+        """Tell if each trace of the chart can have its own type.
+
+        :return: True if the chart type allows combining several trace types
+        """
+        return self._graph in COMBINABLE_GRAPH_TYPES
+
+    def _select_chart_trace_type(self) -> None:
+        """Select the type of the chart in the trace type list, if the chart allows it."""
+        if not self.has_trace_type():
+            return
+        index = self.trace_type.findData(self._graph.value["data"])
+        if index >= 0:
+            self.trace_type.setCurrentIndex(index)
+
     def check_y_color_field(self):
         """Enable or disable the color input."""
         if self.color_field.currentField() == "":
@@ -163,6 +192,9 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
                     value = widget.color().name()
             elif definition["type"] == InputType.List:
                 value = definition["widget"].currentData()
+                # No trace type if the chart does not combine several trace types
+                if key == "trace_type" and not self.has_trace_type():
+                    value = ""
             else:
                 raise InputTypeError(f'InputType "{definition["type"]}" not implemented')
 
@@ -188,6 +220,10 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
                 # means no aggregation
                 if key == "trace_aggregation" and value == "":
                     value = AggregationType.No.value["data"]
+                # An empty trace type means the type of the chart
+                if key == "trace_type" and not value:
+                    self._select_chart_trace_type()
+                    continue
                 # Select the item with the saved value, keep the default otherwise
                 index = definition["widget"].findData(value)
                 if index >= 0:

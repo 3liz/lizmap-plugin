@@ -89,6 +89,7 @@ class TestTraceDialog(TestCase):
         data = dialog.save_form()
         expected = OrderedDict()
         expected["y_field"] = "id"
+        expected["trace_type"] = ""
         expected["trace_aggregation"] = "sum"
         expected["color"] = "#086fa1"
         expected["colorfield"] = ""
@@ -98,6 +99,7 @@ class TestTraceDialog(TestCase):
         # Load a trace with another aggregation
         data = OrderedDict()
         data["y_field"] = "name"
+        data["trace_type"] = ""
         data["trace_aggregation"] = "count"
         data["color"] = "#aabbcc"
         data["colorfield"] = ""
@@ -110,11 +112,42 @@ class TestTraceDialog(TestCase):
         dialog.load_form(data)
         self.assertEqual("no", dialog.trace_aggregation.currentData())
 
+    def test_trace_type(self, layer: QgsVectorLayer):
+        """Test the trace type, available only for the charts combining several trace types."""
+        # Not available for a histogram: no type is saved
+        dialog = TraceDatavizEditionDialog(None, layer, GraphType.Histogram, [])
+        self.assertFalse(dialog.has_trace_type())
+        self.assertFalse(dialog.trace_type.isVisible())
+        self.assertEqual("", dialog.save_form()["trace_type"])
+
+        # For a bar chart, the chart type is selected by default
+        dialog = TraceDatavizEditionDialog(None, layer, GraphType.Bar, [])
+        self.assertTrue(dialog.has_trace_type())
+        self.assertEqual("bar", dialog.trace_type.currentData())
+        self.assertEqual("bar", dialog.save_form()["trace_type"])
+
+        # A scatter trace in the bar chart
+        data = OrderedDict()
+        data["y_field"] = "name"
+        data["trace_type"] = "scatter"
+        data["trace_aggregation"] = "avg"
+        data["color"] = "#aabbcc"
+        data["colorfield"] = ""
+        data["z_field"] = ""
+        dialog.load_form(data)
+        self.assertEqual(data, dialog.save_form())
+
+        # An empty type, from a project without trace type, is the chart type
+        data["trace_type"] = ""
+        dialog.load_form(data)
+        self.assertEqual("bar", dialog.trace_type.currentData())
+
     def test_new_features_lwc_3_11(self, layer: QgsVectorLayer):
-        """Test the aggregation label is highlighted for a LWC version older than 3.11."""
+        """Test the aggregation and type labels are highlighted for a LWC version older than 3.11."""
         # Not available in LWC 3.10
         dialog = TraceDatavizEditionDialog(None, layer, GraphType.Bar, [], LwcVersions.Lizmap_3_10)
         assert dialog.label_trace_aggregation.styleSheet() == NEW_FEATURE_CSS
+        assert dialog.label_trace_type.styleSheet() == NEW_FEATURE_CSS
         # The other settings are available
         assert dialog.label_y_field.styleSheet() == ""
 

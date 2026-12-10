@@ -78,6 +78,29 @@ class GraphType(Enum):
 
 
 @unique
+class TraceType(Enum):
+    """The types of a trace which can be combined in the same chart.
+
+    The bars and the scatter lines share the same cartesian axes.
+    """
+
+    Bar = {
+        "data": "bar",
+        "label": tr("Bar"),
+        "icon": resources_path("icons", "plots", "barplot.svg"),
+    }
+    Scatter = {
+        "data": "scatter",
+        "label": tr("Scatter"),
+        "icon": resources_path("icons", "plots", "scatterplot.svg"),
+    }
+
+
+# The chart types in which each trace can have its own type
+COMBINABLE_GRAPH_TYPES = (GraphType.Bar, GraphType.Scatter)
+
+
+@unique
 class AggregationType(Enum):
     Sum = {
         "data": "sum",
@@ -129,6 +152,10 @@ def represent_traces(data: dict) -> str:
         y_field = trace.get("y_field")
         if y_field:
             html += f"<li>{y_field}: "
+
+            trace_type = trace.get("trace_type")
+            if trace_type:
+                html += f"[{trace_type}] "
 
             trace_aggregation = trace.get("trace_aggregation")
             if trace_aggregation:
@@ -209,6 +236,7 @@ class DatavizDefinitions(BaseDefinitions):
             "tooltip": tr("Textual representations of traces"),
             "items": [
                 "y_field",
+                "trace_type",
                 "trace_aggregation",
                 "color",
                 "colorfield",
@@ -223,6 +251,18 @@ class DatavizDefinitions(BaseDefinitions):
             "header": tr("Y field"),
             "default": "",
             "tooltip": tr("The Y field of your graph."),
+        }
+        self._layer_config["trace_type"] = {
+            "plural": "trace_type{}",
+            "type": InputType.List,
+            "header": tr("Trace type"),
+            "items": TraceType,
+            "tooltip": tr(
+                'For a "bar" or a "scatter" chart, each trace can be drawn with its own type, '
+                "for example a line above bars. Empty means the type of the chart."
+            ),
+            # The type by trace is available since LWC 3.11
+            "version": LwcVersions.Lizmap_3_11,
         }
         self._layer_config["trace_aggregation"] = {
             "plural": "trace_aggregation{}",
