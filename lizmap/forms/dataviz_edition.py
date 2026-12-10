@@ -27,6 +27,7 @@ from lizmap.definitions.definitions import LwcVersions
 from lizmap.forms.base_edition_dialog import BaseEditionDialog, UnknownError
 from lizmap.forms.trace_dataviz_edition import TraceDatavizEditionDialog
 from lizmap.table_manager.base import CellError
+from lizmap.toolbelt.convert import as_boolean
 from lizmap.toolbelt.i18n import tr
 from lizmap.toolbelt.resources import load_ui, plugin_name
 
@@ -193,12 +194,14 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
                 # Do not put if not cell, it might be False
                 raise CellError(f"Cell has no data ({row}, {i})")
 
-            if input_type in (InputType.Field, InputType.Color, InputType.List, InputType.Text):
+            if input_type in (InputType.Field, InputType.Color, InputType.List, InputType.Text, InputType.CheckBox):
                 trace_data[sub_key] = cell
                 # No trace type nor axis if the chart does not combine several trace types,
                 # no unit if the chart does not display it
                 if sub_key in ("trace_type", "trace_axis") and not self._has_trace_type():
                     trace_data[sub_key] = ""
+                if sub_key == "trace_axis_reversed" and not self._has_trace_type():
+                    trace_data[sub_key] = False
                 if sub_key == "trace_unit" and self._current_graph_type() not in UNIT_GRAPH_TYPES:
                     trace_data[sub_key] = ""
             else:
@@ -264,6 +267,16 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
             cell = QTableWidgetItem()
 
             value = data.get(key)
+
+            # A checkbox: a boolean, displayed as a check mark
+            if self.config.layer_config[key]["type"] == InputType.CheckBox:
+                checked = as_boolean(value) if value else False
+                cell.setText("✓" if checked else "")
+                cell.setData(Qt.ItemDataRole.UserRole, checked)
+                cell.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.traces.setItem(row, i, cell)
+                continue
+
             if not value:
                 cell.setText("")
                 cell.setData(Qt.ItemDataRole.UserRole, "")
@@ -440,7 +453,7 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
         # Trace type and axis, only for the charts combining several trace types,
         # and unit only for the charts displaying it
         items = self.config.layer_config["traces"]["items"]
-        for key in ("trace_type", "trace_axis"):
+        for key in ("trace_type", "trace_axis", "trace_axis_reversed"):
             self.traces.setColumnHidden(items.index(key), graph not in COMBINABLE_GRAPH_TYPES)
         self.traces.setColumnHidden(items.index("trace_unit"), graph not in UNIT_GRAPH_TYPES)
 
