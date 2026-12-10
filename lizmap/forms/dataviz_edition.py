@@ -17,7 +17,7 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from lizmap.definitions.base import InputType, InputTypeError
-from lizmap.definitions.dataviz import DatavizDefinitions, GraphType
+from lizmap.definitions.dataviz import COMBINABLE_GRAPH_TYPES, DatavizDefinitions, GraphType
 from lizmap.definitions.definitions import LwcVersions
 from lizmap.forms.base_edition_dialog import BaseEditionDialog, UnknownError
 from lizmap.forms.trace_dataviz_edition import TraceDatavizEditionDialog
@@ -190,6 +190,9 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
 
             if input_type in (InputType.Field, InputType.Color, InputType.List):
                 trace_data[sub_key] = cell
+                # No trace type if the chart does not combine several trace types
+                if sub_key == "trace_type" and not self._has_trace_type():
+                    trace_data[sub_key] = ""
             else:
                 raise InputTypeError(f'InputType "{input_type}" not implemented')
 
@@ -210,6 +213,13 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
             if item_enum.value["data"] == graph:
                 return item_enum
         raise UnknownError("Error with list")
+
+    def _has_trace_type(self) -> bool:
+        """Tell if each trace of the chart selected in the form can have its own type.
+
+        :return: True if the chart type allows combining several trace types
+        """
+        return self._current_graph_type() in COMBINABLE_GRAPH_TYPES
 
     def add_new_trace(self):
         """Add a new trace in the table after clicking the 'add' button."""
@@ -401,6 +411,10 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
         self.add_trace_html.setVisible(is_html_template)
         self.trace_combo.setVisible(is_html_template)
         self.display_legend.setVisible(not is_html_template)
+
+        # Trace type, only for the charts combining several trace types
+        column = self.config.layer_config["traces"]["items"].index("trace_type")
+        self.traces.setColumnHidden(column, graph not in COMBINABLE_GRAPH_TYPES)
 
         # Add more trace button
         self.check_trace_action()

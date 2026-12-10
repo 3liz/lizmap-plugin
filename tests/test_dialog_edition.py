@@ -97,16 +97,17 @@ class TestEditionDialog(TestCase):
         self.assertEqual(data.get("export_formats"), ['geojson', 'gml'])
 
     def test_load_save_collection_dataviz(self):
-        """Test we can load and save the collection of traces, with their aggregation."""
+        """Test we can load and save the collection of traces, with their type and aggregation."""
         dialog = DatavizEditionDialog()
         assert not dialog.error.isVisible()
         assert dialog.x_field.currentField() == "id"
 
-        # Each trace has its own aggregation
+        # Each trace has its own type and aggregation, an empty type is the chart type
         data = [
             {
                 "color": "#db06b1",
                 "colorfield": "",
+                "trace_type": "bar",
                 "trace_aggregation": "sum",
                 "y_field": "distance",
                 "z_field": "",
@@ -114,6 +115,7 @@ class TestEditionDialog(TestCase):
             {
                 "color": "",
                 "colorfield": "id",
+                "trace_type": "",
                 "trace_aggregation": "count",
                 "y_field": "cat_name",
                 "z_field": "",
@@ -128,6 +130,15 @@ class TestEditionDialog(TestCase):
 
         # Each trace can be read from its row, to be edited
         self.assertDictEqual(data[1], dialog._trace_row_data(1))
+
+        # The trace type column is visible for a scatter chart
+        column = dialog.config.layer_config["traces"]["items"].index("trace_type")
+        assert not dialog.traces.isColumnHidden(column)
+
+        # A pie chart does not combine trace types: the column is hidden, and the type is not saved
+        dialog.type_graph.setCurrentIndex(dialog.type_graph.findData("pie"))
+        assert dialog.traces.isColumnHidden(column)
+        self.assertEqual("", dialog._trace_row_data(0)["trace_type"])
 
     def test_dataviz_new_features_lwc_3_11(self):
         """Test the button to edit a trace is highlighted for a LWC version older than 3.11."""
