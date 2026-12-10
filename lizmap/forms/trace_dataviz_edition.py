@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from collections import OrderedDict
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-from qgis.core import Qgis
+from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import QDialog, QDialogButtonBox, QWidget
+from qgis.utils import OverrideCursor
 
 from lizmap.definitions.base import InputType, InputTypeError
 from lizmap.definitions.dataviz import (
@@ -24,6 +25,7 @@ from lizmap.qt_style_sheets import NEW_FEATURE_CSS
 from lizmap.toolbelt.convert import as_boolean
 from lizmap.toolbelt.i18n import tr
 from lizmap.toolbelt.resources import load_ui
+from lizmap.toolbelt.statistics import distinct_count, estimated_sum, largest_absolute_value
 
 if TYPE_CHECKING:
     from qgis.core import QgsVectorLayer
@@ -40,68 +42,44 @@ CLASS = load_ui("ui_trace.ui")
 MAGNITUDE_RATIO = 10
 
 
-def _as_number(value: Any) -> float | None:
-    """Convert a value returned by QGIS to a number.
-
-    :param value: The value, a number, a NULL value or any other value.
-    :return: The number, or None if the value is not a number
-    """
-    if isinstance(value, bool):
-        return None
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return None
-
-
 def values_magnitude(
     layer: QgsVectorLayer | None,
     y_field: str,
     aggregation: str | None,
     x_field: str,
+    groups: int | None = None,
 ) -> float | None:
     """Estimate the order of magnitude of the values of a trace.
 
-    The estimation only uses the statistics of the layer fields, given by the data provider.
-    Without aggregation, or with an aggregation giving a value of the field (average, maximum…),
-    it is the largest absolute value of the field. For a count or a sum, it is the
-    number of features or the sum of the values, divided by the number of distinct X values.
+    The estimation is quick, even on a heavy layer. Without aggregation, or with an aggregation
+    giving a value of the field (average, maximum…), it is the largest absolute value of the field,
+    given by the data provider. For a count or a sum, it is the number of features or their sum,
+    divided by the number of distinct X values. The sum is estimated from a sample of the features.
 
     :param layer: The vector layer of the chart.
     :param y_field: The Y field of the trace.
     :param aggregation: The aggregation of the trace.
     :param x_field: The X field of the chart, grouping the values for a count or a sum.
+    :param groups: The number of distinct X values if already known, to avoid counting them again.
     :return: The order of magnitude, or None if it can not be estimated
     """
-    if not layer or not y_field:
-        return None
-    fields = layer.fields()
-    index = fields.indexFromName(y_field)
-    if index < 0:
+    if not layer or not y_field or layer.fields().indexFromName(y_field) < 0:
         return None
 
     # Count or sum by X value: the mean value of a group
     if aggregation in (AggregationType.Count.value["data"], AggregationType.Sum.value["data"]):
-        x_index = fields.indexFromName(x_field) if x_field else -1
-        if x_index < 0:
-            return None
-        groups = len(layer.uniqueValues(x_index))
+        if groups is None:
+            groups = distinct_count(layer, x_field)
         if groups == 0:
             return None
         if aggregation == AggregationType.Count.value["data"]:
             return layer.featureCount() / groups
-        if not fields.at(index).isNumeric():
-            return None
-        total, ok = layer.aggregate(Qgis.Aggregate.Sum, y_field)
-        total = _as_number(total) if ok else None
-        return abs(total) / groups if total is not None else None
+        # The sum is estimated from a sample, to avoid reading all the features
+        total = estimated_sum(layer, y_field, absolute=True)
+        return total / groups if total is not None else None
 
     # Otherwise, the largest absolute value of the field
-    if not fields.at(index).isNumeric():
-        return None
-    numbers = [_as_number(layer.minimumValue(index)), _as_number(layer.maximumValue(index))]
-    values = [abs(number) for number in numbers if number is not None]
-    return max(values) if values else None
+    return largest_absolute_value(layer, y_field)
 
 
 class TraceDatavizEditionDialog(QDialog, CLASS):
@@ -135,6 +113,8 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         self._x_field = x_field
         # Cache of the orders of magnitude, by Y field and aggregation
         self._magnitudes: dict[tuple[str, str | None], float | None] = {}
+        # Cache of the number of distinct X values, None until counted
+        self._groups: int | None = None
         self._lwc_version = lwc_version if lwc_version else LwcVersions.latest()
         self.setupUi(self)
         self.setWindowTitle(tr("Dataviz Trace"))
@@ -276,8 +256,17 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         :return: The order of magnitude, or None if it can not be estimated
         """
         key = (y_field, aggregation)
-        if key not in self._magnitudes:
-            self._magnitudes[key] = values_magnitude(self._layer, y_field, aggregation, self._x_field)
+        if key in self._magnitudes:
+            return self._magnitudes[key]
+
+        # The estimate reads the layer, which can take a while on a heavy layer
+        with OverrideCursor(Qt.CursorShape.WaitCursor):
+            by_group = aggregation in (AggregationType.Count.value["data"], AggregationType.Sum.value["data"])
+            if by_group and self._groups is None:
+                self._groups = distinct_count(self._layer, self._x_field)
+            self._magnitudes[key] = values_magnitude(
+                self._layer, y_field, aggregation, self._x_field, self._groups
+            )
         return self._magnitudes[key]
 
     def axis_suggested(self) -> bool:

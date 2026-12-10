@@ -234,6 +234,11 @@ class TestTraceDialog(TestCase):
         self.assertIsNone(values_magnitude(weather_layer, "precipitation", "sum", ""))
         self.assertIsNone(values_magnitude(None, "precipitation", "max", "month"))
 
+    def test_values_magnitude_groups(self, weather_layer: QgsVectorLayer):
+        """Test the estimation with the number of X values already known: not counted again."""
+        self.assertEqual(600.0, values_magnitude(weather_layer, "precipitation", "sum", "month", 1))
+        self.assertIsNone(values_magnitude(weather_layer, "precipitation", "sum", "month", 0))
+
     def test_axis_suggestion(self, weather_layer: QgsVectorLayer):
         """Test the suggestion of the secondary axis, for another order of magnitude."""
         temperature = {"y_field": "temperature", "trace_aggregation": "avg", "trace_axis": "primary"}
