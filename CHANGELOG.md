@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* Dataviz - Choose the type of each trace, to combine bars and lines in the same chart, with Lizmap Web Client 3.11
+* Dataviz - Give a name to each trace, displayed in the legend, with Lizmap Web Client 3.11
+* Dataviz - Secondary axis and unit for each trace, with a suggestion when the values differ a lot, with Lizmap Web Client 3.11
+* Dataviz - Reverse the value axis of a trace, for example for rain bars hanging from the top, with Lizmap Web Client 3.11
 * Upload - Synchronise the project directory and the shared media with the server, with the Lizmap WebDAV module 1.3
 * Upload - Create a Lizmap repository from the plugin, with Lizmap Web Client 3.10
 * Lizmap Web Client 3.7 is now the minimum version supported

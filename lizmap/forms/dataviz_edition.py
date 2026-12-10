@@ -17,11 +17,17 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from lizmap.definitions.base import InputType, InputTypeError
-from lizmap.definitions.dataviz import DatavizDefinitions, GraphType
+from lizmap.definitions.dataviz import (
+    COMBINABLE_GRAPH_TYPES,
+    UNIT_GRAPH_TYPES,
+    DatavizDefinitions,
+    GraphType,
+)
 from lizmap.definitions.definitions import LwcVersions
 from lizmap.forms.base_edition_dialog import BaseEditionDialog, UnknownError
 from lizmap.forms.trace_dataviz_edition import TraceDatavizEditionDialog
 from lizmap.table_manager.base import CellError
+from lizmap.toolbelt.convert import as_boolean
 from lizmap.toolbelt.i18n import tr
 from lizmap.toolbelt.resources import load_ui, plugin_name
 
@@ -188,8 +194,16 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
                 # Do not put if not cell, it might be False
                 raise CellError(f"Cell has no data ({row}, {i})")
 
-            if input_type in (InputType.Field, InputType.Color, InputType.List):
+            if input_type in (InputType.Field, InputType.Color, InputType.List, InputType.Text, InputType.CheckBox):
                 trace_data[sub_key] = cell
+                # No trace type nor axis if the chart does not combine several trace types,
+                # no unit if the chart does not display it
+                if sub_key in ("trace_type", "trace_axis") and not self._has_trace_type():
+                    trace_data[sub_key] = ""
+                if sub_key == "trace_axis_reversed" and not self._has_trace_type():
+                    trace_data[sub_key] = False
+                if sub_key == "trace_unit" and self._current_graph_type() not in UNIT_GRAPH_TYPES:
+                    trace_data[sub_key] = ""
             else:
                 raise InputTypeError(f'InputType "{input_type}" not implemented')
 
@@ -211,6 +225,21 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
                 return item_enum
         raise UnknownError("Error with list")
 
+    def _has_trace_type(self) -> bool:
+        """Tell if each trace of the chart selected in the form can have its own type.
+
+        :return: True if the chart type allows combining several trace types
+        """
+        return self._current_graph_type() in COMBINABLE_GRAPH_TYPES
+
+    def _other_traces(self, row: int | None = None) -> list[dict]:
+        """Get the traces of the table, except the one edited.
+
+        :param row: The row of the edited trace, None for a new trace
+        :return: The data of the other traces
+        """
+        return [self._trace_row_data(i) for i in range(self.traces.rowCount()) if i != row]
+
     def add_new_trace(self):
         """Add a new trace in the table after clicking the 'add' button."""
         dialog = TraceDatavizEditionDialog(
@@ -219,6 +248,8 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
             self._current_graph_type(),
             self.primary_keys_collection(),
             self.current_lwc_version(),
+            self._other_traces(),
+            self.x_field.currentField(),
         )
         result = dialog.exec()
         if result != QDialog.DialogCode.Accepted:
@@ -236,6 +267,16 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
             cell = QTableWidgetItem()
 
             value = data.get(key)
+
+            # A checkbox: a boolean, displayed as a check mark
+            if self.config.layer_config[key]["type"] == InputType.CheckBox:
+                checked = as_boolean(value) if value else False
+                cell.setText("✓" if checked else "")
+                cell.setData(Qt.ItemDataRole.UserRole, checked)
+                cell.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.traces.setItem(row, i, cell)
+                continue
+
             if not value:
                 cell.setText("")
                 cell.setData(Qt.ItemDataRole.UserRole, "")
@@ -253,6 +294,11 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
                     index = self.layer.currentLayer().fields().indexFromName(value)
                     if index >= 0:
                         cell.setIcon(self.layer.currentLayer().fields().iconForField(index))
+
+            elif input_type == InputType.Text:
+                cell.setText(value)
+                cell.setData(Qt.ItemDataRole.UserRole, value)
+                cell.setData(Qt.ItemDataRole.ToolTipRole, value)
 
             elif input_type == InputType.Color:
                 cell.setText(value)
@@ -319,6 +365,8 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
             self._current_graph_type(),
             uniques,
             self.current_lwc_version(),
+            self._other_traces(row),
+            self.x_field.currentField(),
         )
         dialog.load_form(data)
         result = dialog.exec()
@@ -401,6 +449,13 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
         self.add_trace_html.setVisible(is_html_template)
         self.trace_combo.setVisible(is_html_template)
         self.display_legend.setVisible(not is_html_template)
+
+        # Trace type and axis, only for the charts combining several trace types,
+        # and unit only for the charts displaying it
+        items = self.config.layer_config["traces"]["items"]
+        for key in ("trace_type", "trace_axis", "trace_axis_reversed"):
+            self.traces.setColumnHidden(items.index(key), graph not in COMBINABLE_GRAPH_TYPES)
+        self.traces.setColumnHidden(items.index("trace_unit"), graph not in UNIT_GRAPH_TYPES)
 
         # Add more trace button
         self.check_trace_action()
