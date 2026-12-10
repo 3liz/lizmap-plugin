@@ -89,6 +89,7 @@ class TestTraceDialog(TestCase):
         data = dialog.save_form()
         expected = OrderedDict()
         expected["y_field"] = "id"
+        expected["trace_name"] = ""
         expected["trace_type"] = ""
         expected["trace_aggregation"] = "sum"
         expected["color"] = "#086fa1"
@@ -99,6 +100,7 @@ class TestTraceDialog(TestCase):
         # Load a trace with another aggregation
         data = OrderedDict()
         data["y_field"] = "name"
+        data["trace_name"] = ""
         data["trace_type"] = ""
         data["trace_aggregation"] = "count"
         data["color"] = "#aabbcc"
@@ -129,6 +131,7 @@ class TestTraceDialog(TestCase):
         # A scatter trace in the bar chart
         data = OrderedDict()
         data["y_field"] = "name"
+        data["trace_name"] = "Average"
         data["trace_type"] = "scatter"
         data["trace_aggregation"] = "avg"
         data["color"] = "#aabbcc"
@@ -142,12 +145,25 @@ class TestTraceDialog(TestCase):
         dialog.load_form(data)
         self.assertEqual("bar", dialog.trace_type.currentData())
 
+    def test_trace_name(self, layer: QgsVectorLayer):
+        """Test the name of the trace: empty by default, trimmed when saved."""
+        dialog = TraceDatavizEditionDialog(None, layer, GraphType.Bar, [])
+        self.assertEqual("", dialog.save_form()["trace_name"])
+
+        dialog.trace_name.setText("  Temperature  ")
+        self.assertEqual("Temperature", dialog.save_form()["trace_name"])
+
+        # A trace without name, from a project without trace name
+        dialog.load_form(OrderedDict(y_field="name"))
+        self.assertEqual("", dialog.trace_name.text())
+
     def test_new_features_lwc_3_11(self, layer: QgsVectorLayer):
-        """Test the aggregation and type labels are highlighted for a LWC version older than 3.11."""
+        """Test the aggregation, type and name labels are highlighted for a LWC version older than 3.11."""
         # Not available in LWC 3.10
         dialog = TraceDatavizEditionDialog(None, layer, GraphType.Bar, [], LwcVersions.Lizmap_3_10)
         assert dialog.label_trace_aggregation.styleSheet() == NEW_FEATURE_CSS
         assert dialog.label_trace_type.styleSheet() == NEW_FEATURE_CSS
+        assert dialog.label_trace_name.styleSheet() == NEW_FEATURE_CSS
         # The other settings are available
         assert dialog.label_y_field.styleSheet() == ""
 

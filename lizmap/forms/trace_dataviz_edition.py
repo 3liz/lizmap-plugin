@@ -64,6 +64,7 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         self.z_field.setLayer(self._layer)
 
         self.config.add_layer_widget("y_field", self.y_field)
+        self.config.add_layer_widget("trace_name", self.trace_name)
         self.config.add_layer_widget("trace_type", self.trace_type)
         self.config.add_layer_widget("trace_aggregation", self.trace_aggregation)
         self.config.add_layer_widget("colorfield", self.color_field)
@@ -71,6 +72,7 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         self.config.add_layer_widget("z_field", self.z_field)
 
         self.config.add_layer_label("y_field", self.label_y_field)
+        self.config.add_layer_label("trace_name", self.label_trace_name)
         self.config.add_layer_label("trace_type", self.label_trace_type)
         self.config.add_layer_label("trace_aggregation", self.label_trace_aggregation)
         self.config.add_layer_label("colorfield", self.label_color)
@@ -88,6 +90,8 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         self._select_chart_trace_type()
 
         self.y_field.setAllowEmptyFieldName(False)
+        self.trace_name.setPlaceholderText(tr("Alias of the Y field by default"))
+        self.trace_name.setToolTip(self.config.layer_config["trace_name"]["tooltip"])
         self.color_field.setAllowEmptyFieldName(True)
         self.z_field.setAllowEmptyFieldName(True)
 
@@ -190,6 +194,8 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
                     value = ""
                 else:
                     value = widget.color().name()
+            elif definition["type"] == InputType.Text:
+                value = definition["widget"].text().strip()
             elif definition["type"] == InputType.List:
                 value = definition["widget"].currentData()
                 # No trace type if the chart does not combine several trace types
@@ -215,6 +221,8 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
                     definition["widget"].setColor(color)
                 else:
                     definition["widget"].setToNull()
+            elif definition["type"] == InputType.Text:
+                definition["widget"].setText(value if value else "")
             elif definition["type"] == InputType.List:
                 # An empty aggregation, copied from the chart of a legacy project,
                 # means no aggregation

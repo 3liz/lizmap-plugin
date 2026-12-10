@@ -97,16 +97,17 @@ class TestEditionDialog(TestCase):
         self.assertEqual(data.get("export_formats"), ['geojson', 'gml'])
 
     def test_load_save_collection_dataviz(self):
-        """Test we can load and save the collection of traces, with their type and aggregation."""
+        """Test we can load and save the collection of traces, with their name, type and aggregation."""
         dialog = DatavizEditionDialog()
         assert not dialog.error.isVisible()
         assert dialog.x_field.currentField() == "id"
 
-        # Each trace has its own type and aggregation, an empty type is the chart type
+        # Each trace has its own name, type and aggregation, an empty type is the chart type
         data = [
             {
                 "color": "#db06b1",
                 "colorfield": "",
+                "trace_name": "Distance",
                 "trace_type": "bar",
                 "trace_aggregation": "sum",
                 "y_field": "distance",
@@ -115,6 +116,7 @@ class TestEditionDialog(TestCase):
             {
                 "color": "",
                 "colorfield": "id",
+                "trace_name": "",
                 "trace_type": "",
                 "trace_aggregation": "count",
                 "y_field": "cat_name",
