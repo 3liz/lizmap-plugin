@@ -17,7 +17,12 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from lizmap.definitions.base import InputType, InputTypeError
-from lizmap.definitions.dataviz import COMBINABLE_GRAPH_TYPES, DatavizDefinitions, GraphType
+from lizmap.definitions.dataviz import (
+    COMBINABLE_GRAPH_TYPES,
+    UNIT_GRAPH_TYPES,
+    DatavizDefinitions,
+    GraphType,
+)
 from lizmap.definitions.definitions import LwcVersions
 from lizmap.forms.base_edition_dialog import BaseEditionDialog, UnknownError
 from lizmap.forms.trace_dataviz_edition import TraceDatavizEditionDialog
@@ -190,8 +195,11 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
 
             if input_type in (InputType.Field, InputType.Color, InputType.List, InputType.Text):
                 trace_data[sub_key] = cell
-                # No trace type if the chart does not combine several trace types
-                if sub_key == "trace_type" and not self._has_trace_type():
+                # No trace type nor axis if the chart does not combine several trace types,
+                # no unit if the chart does not display it
+                if sub_key in ("trace_type", "trace_axis") and not self._has_trace_type():
+                    trace_data[sub_key] = ""
+                if sub_key == "trace_unit" and self._current_graph_type() not in UNIT_GRAPH_TYPES:
                     trace_data[sub_key] = ""
             else:
                 raise InputTypeError(f'InputType "{input_type}" not implemented')
@@ -221,6 +229,14 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
         """
         return self._current_graph_type() in COMBINABLE_GRAPH_TYPES
 
+    def _other_traces(self, row: int | None = None) -> list[dict]:
+        """Get the traces of the table, except the one edited.
+
+        :param row: The row of the edited trace, None for a new trace
+        :return: The data of the other traces
+        """
+        return [self._trace_row_data(i) for i in range(self.traces.rowCount()) if i != row]
+
     def add_new_trace(self):
         """Add a new trace in the table after clicking the 'add' button."""
         dialog = TraceDatavizEditionDialog(
@@ -229,6 +245,8 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
             self._current_graph_type(),
             self.primary_keys_collection(),
             self.current_lwc_version(),
+            self._other_traces(),
+            self.x_field.currentField(),
         )
         result = dialog.exec()
         if result != QDialog.DialogCode.Accepted:
@@ -334,6 +352,8 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
             self._current_graph_type(),
             uniques,
             self.current_lwc_version(),
+            self._other_traces(row),
+            self.x_field.currentField(),
         )
         dialog.load_form(data)
         result = dialog.exec()
@@ -417,9 +437,12 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
         self.trace_combo.setVisible(is_html_template)
         self.display_legend.setVisible(not is_html_template)
 
-        # Trace type, only for the charts combining several trace types
-        column = self.config.layer_config["traces"]["items"].index("trace_type")
-        self.traces.setColumnHidden(column, graph not in COMBINABLE_GRAPH_TYPES)
+        # Trace type and axis, only for the charts combining several trace types,
+        # and unit only for the charts displaying it
+        items = self.config.layer_config["traces"]["items"]
+        for key in ("trace_type", "trace_axis"):
+            self.traces.setColumnHidden(items.index(key), graph not in COMBINABLE_GRAPH_TYPES)
+        self.traces.setColumnHidden(items.index("trace_unit"), graph not in UNIT_GRAPH_TYPES)
 
         # Add more trace button
         self.check_trace_action()

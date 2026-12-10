@@ -3,11 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from qgis.core import QgsProject, QgsVectorLayer
+from qgis.core import QgsFeature, QgsProject, QgsVectorLayer
 
 from lizmap.definitions.dataviz import GraphType
 from lizmap.definitions.definitions import LwcVersions
-from lizmap.forms.trace_dataviz_edition import TraceDatavizEditionDialog
+from lizmap.forms.trace_dataviz_edition import TraceDatavizEditionDialog, values_magnitude
 from lizmap.qt_style_sheets import NEW_FEATURE_CSS
 
 from .compat import TestCase
@@ -17,6 +17,31 @@ from .compat import TestCase
 def layer(data: Path):
     layer = QgsVectorLayer(str(data.joinpath("lines.geojson")), "lines", "ogr")
     assert layer.isValid()
+    QgsProject.instance().addMapLayer(layer)
+
+    yield layer
+    QgsProject.instance().removeMapLayer(layer)
+
+
+@pytest.fixture()
+def weather_layer():
+    """A memory layer with temperatures and precipitations of two months."""
+    layer = QgsVectorLayer(
+        "None?field=month:string&field=temperature:double&field=precipitation:double",
+        "weather",
+        "memory",
+    )
+    assert layer.isValid()
+    features = []
+    for month, temperature, precipitation in (
+        ("January", 5.0, 100.0),
+        ("January", 7.0, 300.0),
+        ("February", -9.0, 200.0),
+    ):
+        feature = QgsFeature(layer.fields())
+        feature.setAttributes([month, temperature, precipitation])
+        features.append(feature)
+    layer.dataProvider().addFeatures(features)
     QgsProject.instance().addMapLayer(layer)
 
     yield layer
@@ -92,6 +117,8 @@ class TestTraceDialog(TestCase):
         expected["trace_name"] = ""
         expected["trace_type"] = ""
         expected["trace_aggregation"] = "sum"
+        expected["trace_axis"] = ""
+        expected["trace_unit"] = ""
         expected["color"] = "#086fa1"
         expected["colorfield"] = ""
         expected["z_field"] = ""
@@ -103,6 +130,8 @@ class TestTraceDialog(TestCase):
         data["trace_name"] = ""
         data["trace_type"] = ""
         data["trace_aggregation"] = "count"
+        data["trace_axis"] = ""
+        data["trace_unit"] = ""
         data["color"] = "#aabbcc"
         data["colorfield"] = ""
         data["z_field"] = ""
@@ -127,6 +156,7 @@ class TestTraceDialog(TestCase):
         self.assertTrue(dialog.has_trace_type())
         self.assertEqual("bar", dialog.trace_type.currentData())
         self.assertEqual("bar", dialog.save_form()["trace_type"])
+        self.assertEqual("primary", dialog.save_form()["trace_axis"])
 
         # A scatter trace in the bar chart
         data = OrderedDict()
@@ -134,16 +164,100 @@ class TestTraceDialog(TestCase):
         data["trace_name"] = "Average"
         data["trace_type"] = "scatter"
         data["trace_aggregation"] = "avg"
+        data["trace_axis"] = "secondary"
+        data["trace_unit"] = "°C"
         data["color"] = "#aabbcc"
         data["colorfield"] = ""
         data["z_field"] = ""
         dialog.load_form(data)
         self.assertEqual(data, dialog.save_form())
 
-        # An empty type, from a project without trace type, is the chart type
+        # An empty type, from a project without trace type, is the chart type,
+        # an empty axis is the primary axis
         data["trace_type"] = ""
+        data["trace_axis"] = ""
         dialog.load_form(data)
         self.assertEqual("bar", dialog.trace_type.currentData())
+        self.assertEqual("primary", dialog.trace_axis.currentData())
+
+    def test_axis_and_unit(self, layer: QgsVectorLayer):
+        """Test the axis and the unit, available only for some chart types."""
+        # A pie chart: a unit, but no axis
+        dialog = TraceDatavizEditionDialog(None, layer, GraphType.Pie, [])
+        self.assertTrue(dialog.has_unit())
+        dialog.trace_unit.setText(" mm ")
+        dialog.trace_axis.setCurrentIndex(dialog.trace_axis.findData("secondary"))
+        data = dialog.save_form()
+        self.assertEqual("mm", data["trace_unit"])
+        self.assertEqual("", data["trace_axis"])
+
+        # A polar or a sunburst chart: a unit
+        for graph in (GraphType.Polar, GraphType.Sunburst):
+            dialog = TraceDatavizEditionDialog(None, layer, graph, [])
+            self.assertTrue(dialog.has_unit())
+            self.assertFalse(dialog.has_trace_type())
+
+        # Histograms display numbers of features: neither unit nor axis
+        dialog = TraceDatavizEditionDialog(None, layer, GraphType.Histogram2D, [])
+        self.assertFalse(dialog.has_unit())
+        dialog = TraceDatavizEditionDialog(None, layer, GraphType.Histogram, [])
+        self.assertFalse(dialog.has_unit())
+        dialog.trace_unit.setText("mm")
+        self.assertEqual("", dialog.save_form()["trace_unit"])
+
+    def test_values_magnitude(self, weather_layer: QgsVectorLayer):
+        """Test the estimation of the order of magnitude of the values of a trace."""
+        # The largest absolute value
+        self.assertEqual(9.0, values_magnitude(weather_layer, "temperature", "avg", "month"))
+        self.assertEqual(300.0, values_magnitude(weather_layer, "precipitation", "no", "month"))
+
+        # The sum and the count by month: two months
+        self.assertEqual(300.0, values_magnitude(weather_layer, "precipitation", "sum", "month"))
+        self.assertEqual(1.5, values_magnitude(weather_layer, "month", "count", "month"))
+
+        # Not estimated: text field, missing field, sum without X field
+        self.assertIsNone(values_magnitude(weather_layer, "month", "max", "month"))
+        self.assertIsNone(values_magnitude(weather_layer, "unknown", "max", "month"))
+        self.assertIsNone(values_magnitude(weather_layer, "precipitation", "sum", ""))
+        self.assertIsNone(values_magnitude(None, "precipitation", "max", "month"))
+
+    def test_axis_suggestion(self, weather_layer: QgsVectorLayer):
+        """Test the suggestion of the secondary axis, for another order of magnitude."""
+        temperature = {"y_field": "temperature", "trace_aggregation": "avg", "trace_axis": "primary"}
+
+        # The precipitations with the temperatures on the primary axis: suggested
+        dialog = TraceDatavizEditionDialog(
+            None, weather_layer, GraphType.Bar, [], other_traces=[temperature], x_field="month"
+        )
+        dialog.y_field.setField("precipitation")
+        dialog.trace_aggregation.setCurrentIndex(dialog.trace_aggregation.findData("sum"))
+        self.assertTrue(dialog.axis_suggested())
+
+        # Not suggested on the secondary axis
+        dialog.trace_axis.setCurrentIndex(dialog.trace_axis.findData("secondary"))
+        self.assertFalse(dialog.axis_suggested())
+
+        # Not suggested for values of the same order of magnitude
+        dialog.trace_axis.setCurrentIndex(dialog.trace_axis.findData("primary"))
+        dialog.y_field.setField("temperature")
+        dialog.trace_aggregation.setCurrentIndex(dialog.trace_aggregation.findData("max"))
+        self.assertFalse(dialog.axis_suggested())
+
+        # Not suggested if the other trace is on the secondary axis
+        temperature["trace_axis"] = "secondary"
+        dialog = TraceDatavizEditionDialog(
+            None, weather_layer, GraphType.Bar, [], other_traces=[temperature], x_field="month"
+        )
+        dialog.y_field.setField("precipitation")
+        self.assertFalse(dialog.axis_suggested())
+
+        # Not suggested in a chart without secondary axis
+        temperature["trace_axis"] = ""
+        dialog = TraceDatavizEditionDialog(
+            None, weather_layer, GraphType.Pie, [], other_traces=[temperature], x_field="month"
+        )
+        dialog.y_field.setField("precipitation")
+        self.assertFalse(dialog.axis_suggested())
 
     def test_trace_name(self, layer: QgsVectorLayer):
         """Test the name of the trace: empty by default, trimmed when saved."""
@@ -158,12 +272,14 @@ class TestTraceDialog(TestCase):
         self.assertEqual("", dialog.trace_name.text())
 
     def test_new_features_lwc_3_11(self, layer: QgsVectorLayer):
-        """Test the aggregation, type and name labels are highlighted for a LWC version older than 3.11."""
+        """Test the aggregation, type, name, axis and unit labels are highlighted for a LWC version older than 3.11."""
         # Not available in LWC 3.10
         dialog = TraceDatavizEditionDialog(None, layer, GraphType.Bar, [], LwcVersions.Lizmap_3_10)
         assert dialog.label_trace_aggregation.styleSheet() == NEW_FEATURE_CSS
         assert dialog.label_trace_type.styleSheet() == NEW_FEATURE_CSS
         assert dialog.label_trace_name.styleSheet() == NEW_FEATURE_CSS
+        assert dialog.label_trace_axis.styleSheet() == NEW_FEATURE_CSS
+        assert dialog.label_trace_unit.styleSheet() == NEW_FEATURE_CSS
         # The other settings are available
         assert dialog.label_y_field.styleSheet() == ""
 
