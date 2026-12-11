@@ -68,7 +68,7 @@ def global_options(dlg: "LizmapDialog", lizmap_config: LizmapConfig) -> GlobalOp
     global_options["polygonTolerance"]["widget"] = dlg.inPolygonTolerance
     global_options["hideHeader"]["widget"] = dlg.cbHideHeader
     global_options["hideMenu"]["widget"] = dlg.cbHideMenu
-    global_options["hideLegend"]["widget"] = dlg.cbHideLegend
+    # The "hideLegend" option is written by the StartupPanelsManager, according to the left panel
     global_options["hideOverview"]["widget"] = dlg.cbHideOverview
     global_options["hideNavbar"]["widget"] = dlg.cbHideNavbar
     global_options["hideProject"]["widget"] = dlg.cbHideProject

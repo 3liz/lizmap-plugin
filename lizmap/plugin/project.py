@@ -126,6 +126,12 @@ class LizmapProtocol(Protocol):
     @property
     def layerList(self) -> dict: ...
 
+    # Only for the type checker: at runtime, this stub would hide the method of the StartupPanelsManager,
+    # which comes after this protocol in the method resolution order of the plugin class
+    if TYPE_CHECKING:
+
+        def startup_panels_to_cfg(self, options: dict): ...
+
 
 class ProjectManager(LizmapProtocol):
     _current_path: Path | None
@@ -466,6 +472,9 @@ class ProjectManager(LizmapProtocol):
                 liz2json["options"]["use_native_zoom_levels"] = self.dlg.use_native_scales.isChecked()
             if key == "automatic_permalink":
                 liz2json["options"]["automatic_permalink"] = self.dlg.automatic_permalink.isChecked()
+
+        # Panels opened at startup, and the "hideLegend" option for older versions
+        self.startup_panels_to_cfg(liz2json["options"])
 
         for key in self.layers_table:
             manager = self.layers_table[key].get("manager")
