@@ -117,6 +117,17 @@ class EditionDefinitions(BaseDefinitions):
             "tooltip": tr("If snapping should be activated automatically when editing starts."),
             "version": LwcVersions.Lizmap_3_10,
         }
+        self._layer_config["column_comment_as_description"] = {
+            "type": InputType.CheckBox,
+            "header": tr("Use column comments as field description"),
+            "default": False,
+            "use_json": True,
+            "tooltip": tr(
+                "For PostgreSQL layers, display database column comments as field help tooltips in the edition form. "
+                "Warning: all column comments on this table will become visible to end users."
+            ),
+            "version": LwcVersions.Lizmap_3_11,
+        }
         self._layer_config["provider"] = {
             "type": InputType.Text,
             "read_only": True,
