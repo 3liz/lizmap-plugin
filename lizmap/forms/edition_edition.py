@@ -76,7 +76,7 @@ class EditionLayerDialog(BaseEditionDialog, CLASS):
         self.layers.set_project(QgsProject.instance())
 
         self.lwc_versions[LwcVersions.Lizmap_3_10] = [
-            self.,
+            self.snap_on_start,
             self.label_snap_on_start,
         ]
 
