@@ -58,6 +58,7 @@ class GlobalOptionsDefinitions(TypedDict):
     polygonTolerance: ModelItem
     hideHeader: ModelItem
     hideMenu: ModelItem
+    # Replaced by startupDock since LWC 3.11, still written for older versions
     hideLegend: ModelItem
     hideOverview: ModelItem
     hideNavbar: ModelItem
@@ -84,6 +85,10 @@ class GlobalOptionsDefinitions(TypedDict):
     fixed_scale_overview_map: ModelItem
     dxfExportEnabled: ModelItem
     allowedGroups: ModelItem
+    startupDock: ModelItem
+    startupMiniDock: ModelItem
+    startupRightDock: ModelItem
+    startupBottomDock: ModelItem
 
 
 globalOptionDefinitions = {
@@ -199,6 +204,7 @@ globalOptionDefinitions = {
     "polygonTolerance": {"wType": "spinbox", "type": "integer", "default": 5},
     "hideHeader": {"wType": "checkbox", "type": "boolean", "default": False},
     "hideMenu": {"wType": "checkbox", "type": "boolean", "default": False},
+    # Replaced by startupDock since LWC 3.11, written according to the panel opened at startup in the left panel
     "hideLegend": {"wType": "checkbox", "type": "boolean", "default": False},
     "hideOverview": {"wType": "checkbox", "type": "boolean", "default": False},
     "hideNavbar": {"wType": "checkbox", "type": "boolean", "default": False},
@@ -325,5 +331,31 @@ globalOptionDefinitions = {
             "Comma-separated list of Lizmap group IDs allowed to export DXF. If empty, all users can export."
         ),
         "always_export": True,
+    },
+    # Panels opened at startup, since LWC 3.11, managed by the StartupPanelsManager
+    # Not set: default behaviour, empty string: the location stays closed, otherwise the panel ID
+    "startupDock": {
+        "wType": "list",
+        "type": "string",
+        "default": None,
+        "_api": False,
+    },
+    "startupMiniDock": {
+        "wType": "list",
+        "type": "string",
+        "default": None,
+        "_api": False,
+    },
+    "startupRightDock": {
+        "wType": "list",
+        "type": "string",
+        "default": None,
+        "_api": False,
+    },
+    "startupBottomDock": {
+        "wType": "list",
+        "type": "string",
+        "default": None,
+        "_api": False,
     },
 }

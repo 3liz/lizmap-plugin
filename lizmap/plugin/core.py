@@ -142,6 +142,7 @@ from .options import global_options, layer_options
 from .project import ProjectManager
 from .scales import ScalesManager
 from .settings import configure_qgis_settings
+from .startup_panels import StartupPanelsManager
 from .training import TrainingManager
 from .webdav import WebDavManager
 
@@ -164,6 +165,7 @@ class Lizmap(
     LwcVersionManager,
     WebDavManager,
     ProjectManager,
+    StartupPanelsManager,
 ):
     @property
     def lwc_version(self) -> LwcVersions:
@@ -487,6 +489,9 @@ class Lizmap(
                 "manager": None,
             },
         }
+
+        # Panels opened at startup, the lists depend on the tables
+        self.initialize_startup_panels()
 
         # Set some tooltips
         tooltip = tr(

@@ -47,6 +47,12 @@ class LizmapProtocol(Protocol):
     global_options: dict
     is_dev_version: bool
 
+    # Only for the type checker: at runtime, this stub would hide the method of the StartupPanelsManager,
+    # which comes after this protocol in the method resolution order of the plugin class
+    if TYPE_CHECKING:
+
+        def startup_panels_from_cfg(self, json_options: dict): ...
+
 
 # MixIn classe
 class ConfigFileManager(LizmapProtocol):
@@ -213,6 +219,9 @@ class ConfigFileManager(LizmapProtocol):
                 use_native=use_native,
                 project_crs=project_crs,
             )
+
+        # Panels opened at startup, after the tables and the locations of the tools
+        self.startup_panels_from_cfg(json_options)
 
         # Set layer combobox
         for key, item in self.global_options.items():

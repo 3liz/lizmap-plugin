@@ -1408,13 +1408,6 @@ This is different to the map maximum extent (defined in QGIS project properties,
                    </widget>
                   </item>
                   <item>
-                   <widget class="QCheckBox" name="cbHideLegend">
-                    <property name="text">
-                     <string>Hide legend panel at startup</string>
-                    </property>
-                   </widget>
-                  </item>
-                  <item>
                    <widget class="QCheckBox" name="cbHideOverview">
                     <property name="text">
                      <string>Hide scale and overview map</string>
@@ -1502,6 +1495,55 @@ This is different to the map maximum extent (defined in QGIS project properties,
                     <property name="text">
                      <string>Static scale for the overview map</string>
                     </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QGroupBox" name="group_startup_panels">
+                    <property name="title">
+                     <string>Panels opened at startup</string>
+                    </property>
+                    <layout class="QFormLayout" name="form_startup_panels">
+                     <item row="0" column="0">
+                      <widget class="QLabel" name="label_startup_dock">
+                       <property name="text">
+                        <string>Left panel</string>
+                       </property>
+                      </widget>
+                     </item>
+                     <item row="0" column="1">
+                      <widget class="StartupPanelComboBox" name="combo_startup_dock"/>
+                     </item>
+                     <item row="1" column="0">
+                      <widget class="QLabel" name="label_startup_mini_dock">
+                       <property name="text">
+                        <string>Mini panel</string>
+                       </property>
+                      </widget>
+                     </item>
+                     <item row="1" column="1">
+                      <widget class="StartupPanelComboBox" name="combo_startup_mini_dock"/>
+                     </item>
+                     <item row="2" column="0">
+                      <widget class="QLabel" name="label_startup_right_dock">
+                       <property name="text">
+                        <string>Right panel</string>
+                       </property>
+                      </widget>
+                     </item>
+                     <item row="2" column="1">
+                      <widget class="StartupPanelComboBox" name="combo_startup_right_dock"/>
+                     </item>
+                     <item row="3" column="0">
+                      <widget class="QLabel" name="label_startup_bottom_dock">
+                       <property name="text">
+                        <string>Bottom panel</string>
+                       </property>
+                      </widget>
+                     </item>
+                     <item row="3" column="1">
+                      <widget class="StartupPanelComboBox" name="combo_startup_bottom_dock"/>
+                     </item>
+                    </layout>
                    </widget>
                   </item>
                  </layout>
@@ -6133,6 +6175,11 @@ This is different to the map maximum extent (defined in QGIS project properties,
    <extends>QTableWidget</extends>
    <header>lizmap.widgets.table_files</header>
   </customwidget>
+  <customwidget>
+   <class>StartupPanelComboBox</class>
+   <extends>QComboBox</extends>
+   <header>lizmap.widgets.startup_panel_combobox</header>
+  </customwidget>
  </customwidgets>
  <tabstops>
   <tabstop>mSearchLineEdit</tabstop>
@@ -6176,12 +6223,15 @@ This is different to the map maximum extent (defined in QGIS project properties,
   <tabstop>btSetExtentFromProject</tabstop>
   <tabstop>cbHideHeader</tabstop>
   <tabstop>cbHideMenu</tabstop>
-  <tabstop>cbHideLegend</tabstop>
   <tabstop>cbHideOverview</tabstop>
   <tabstop>cbHideNavbar</tabstop>
   <tabstop>liPopupContainer</tabstop>
   <tabstop>checkbox_group_popup_by_layer</tabstop>
   <tabstop>checkbox_scale_overview_map</tabstop>
+  <tabstop>combo_startup_dock</tabstop>
+  <tabstop>combo_startup_mini_dock</tabstop>
+  <tabstop>combo_startup_right_dock</tabstop>
+  <tabstop>combo_startup_bottom_dock</tabstop>
   <tabstop>repository_combo</tabstop>
   <tabstop>scrollArea_7</tabstop>
   <tabstop>layer_tree</tabstop>

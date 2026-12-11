@@ -201,6 +201,14 @@ def configure_lwc_versions(dlg: LizmapDialog) -> OrderedDict:
         dlg.combo_panoramax_location,
         dlg.text_panoramax_url,
     ]
-    lwc_versions[LwcVersions.Lizmap_3_11] = []
+    lwc_versions[LwcVersions.Lizmap_3_11] = [
+        # Panels opened at startup, the left panel can be closed with older versions
+        dlg.label_startup_mini_dock,
+        dlg.combo_startup_mini_dock,
+        dlg.label_startup_right_dock,
+        dlg.combo_startup_right_dock,
+        dlg.label_startup_bottom_dock,
+        dlg.combo_startup_bottom_dock,
+    ]
 
     return lwc_versions
