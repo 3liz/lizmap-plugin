@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import html
 import os
 import re
 
@@ -76,6 +77,7 @@ from lizmap.project_checker_tools import (  # duplicated_layer_with_filter_legen
     duplicated_label_legend,
     duplicated_layer_name_or_group,
     duplicated_rule_key_legend,
+    numeric_value_string_field,
     project_invalid_pk,
     project_safeguards_checks,
     project_tos_layers,
@@ -1187,6 +1189,37 @@ class ProjectManager(LizmapProtocol):
                 )
             )
             self.dlg.enabled_simplify_geom(True)
+
+        # Rules or categories comparing a text field to a number: SQL errors in PostgreSQL
+        results = numeric_value_string_field(self.project)
+        if results:
+            self.dlg.log_panel.append(tr("Rules or categories comparing a text field to a number"), Html.H2)
+            self.dlg.log_panel.append("<br>")
+            self.dlg.log_panel.start_table()
+            self.dlg.log_panel.append(
+                "<tr><th>{}</th><th>{}</th><th>{}</th><th>{}</th></tr>".format(
+                    tr("Layer"), tr("Label"), tr("Filter"), tr("Fixed filter")
+                )
+            )
+            layers_in_error = set()
+            for i, result in enumerate(results):
+                layer = self.project.mapLayer(result.layer_id)
+                # One error by layer is enough, the table in the logs gives each filter
+                if result.layer_id not in layers_in_error:
+                    layers_in_error.add(result.layer_id)
+                    self.dlg.check_results.add_error(
+                        Error(
+                            layer.name(),
+                            checks.NumericValueStringField,
+                            source_type=SourceLayer(layer.name(), layer.id()),
+                        )
+                    )
+                self.dlg.log_panel.add_row(i)
+                for text in (layer.name(), result.label, result.before, result.after):
+                    self.dlg.log_panel.append(html.escape(text), Html.Td)
+                self.dlg.log_panel.end_row()
+            self.dlg.log_panel.end_table()
+            self.dlg.enabled_numeric_value_string_field(True)
 
         data = {}
         for key in self.layers_table:

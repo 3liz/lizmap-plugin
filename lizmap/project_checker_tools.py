@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import html
 
+from dataclasses import dataclass
 from os.path import relpath
 from pathlib import Path
 
@@ -9,7 +10,15 @@ from psycopg2 import connect, sql
 from qgis.core import (
     Qgis,
     QgsAbstractDatabaseProviderConnection,
+    QgsCategorizedSymbolRenderer,
     QgsDataSourceUri,
+    QgsExpression,
+    QgsExpressionNode,
+    QgsExpressionNodeBinaryOperator,
+    QgsExpressionNodeColumnRef,
+    QgsExpressionNodeInOperator,
+    QgsExpressionNodeLiteral,
+    QgsExpressionNodeUnaryOperator,
     QgsFeatureRenderer,
     QgsLayerTree,
     QgsLayerTreeNode,
@@ -17,11 +26,12 @@ from qgis.core import (
     QgsProject,
     QgsProviderRegistry,
     QgsRasterLayer,
+    QgsRuleBasedRenderer,
     QgsVectorLayer,
     QgsVectorSimplifyMethod,
     QgsWkbTypes,
 )
-from qgis.PyQt.QtCore import QUrlQuery
+from qgis.PyQt.QtCore import QMetaType, QUrlQuery
 
 from lizmap.definitions.lizmap_cloud import CLOUD_DOMAIN
 from lizmap.toolbelt.convert import cast_to_group, cast_to_layer
@@ -594,6 +604,266 @@ def _clean_result(results: dict) -> dict:
         if not data[layer_id]:
             del data[layer_id]
     return data
+
+
+
+@dataclass
+class NumericValueStringField:
+    """A filter of a renderer comparing a text field to a number.
+
+    @param layer_id: ID of the layer
+    @param label: label of the rule or of the category in the legend
+    @param before: the filter, e.g. `"genre" = 33`
+    @param after: the filter fixed, e.g. `"genre" = '33'`
+    """
+
+    layer_id: str
+    label: str
+    before: str
+    after: str
+
+
+def numeric_value_string_field(project: QgsProject, fix: bool = False) -> list[NumericValueStringField]:
+    """Find the filters of the renderers comparing a text field to a number.
+
+    QGIS sends the filters of the rule-based and categorized renderers to the provider. PostgreSQL refuses to
+    compare a text field to a number, e.g. `"genre" = 33` on a `varchar` field: QGIS sends the request again
+    without the filter, loading all the features of the extent. QGIS Desktop does not show it, because it
+    accepts this comparison when it evaluates the filter itself.
+
+    @param project: the project to check
+    @param fix: True to quote the numbers in the filters, e.g. `"genre" = '33'`
+    @return the filters found, before their fix
+    """
+    results = []
+    for layer in project.mapLayers().values():
+        if not isinstance(layer, QgsVectorLayer) or not layer.isSpatial():
+            continue
+
+        renderer = layer.renderer()
+        # A layer can be spatial but having symbology disabled, or the renderer can embed another one
+        while renderer is not None and renderer.embeddedRenderer() is not None:
+            renderer = renderer.embeddedRenderer()
+        if renderer is None:
+            continue
+
+        text_fields = _text_fields(layer)
+        if not text_fields:
+            continue
+
+        if isinstance(renderer, QgsRuleBasedRenderer):
+            results.extend(_numeric_value_rules(layer.id(), renderer.rootRule(), text_fields, fix))
+        elif isinstance(renderer, QgsCategorizedSymbolRenderer):
+            results.extend(_numeric_value_categories(layer.id(), renderer, text_fields, fix))
+
+    return results
+
+
+def _text_fields(layer: QgsVectorLayer) -> set[str]:
+    """Names of the text fields of a layer.
+
+    @param layer: the vector layer
+    @return the names of its fields of type string
+    """
+    # QVariant.String in QGIS < 3.38 has the same value as QMetaType.QString
+    return {field.name() for field in layer.fields() if field.type() == QMetaType.Type.QString}
+
+
+def _numeric_value_rules(
+    layer_id: str, parent: QgsRuleBasedRenderer.Rule, text_fields: set[str], fix: bool
+) -> list[NumericValueStringField]:
+    """Find the rules comparing a text field to a number, in a rule and its children.
+
+    @param layer_id: ID of the layer
+    @param parent: the rule, the root rule at first
+    @param text_fields: names of the text fields of the layer
+    @param fix: True to quote the numbers in the filters
+    @return the filters found, before their fix
+    """
+    results = []
+    for rule in parent.children():
+        before = rule.filterExpression()
+        if before and not rule.isElse():
+            after = fixed_numeric_value_expression(before, text_fields)
+            if after is not None:
+                results.append(NumericValueStringField(layer_id, rule.label(), before, after))
+                if fix:
+                    rule.setFilterExpression(after)
+
+        # Rules can have sub-rules
+        results.extend(_numeric_value_rules(layer_id, rule, text_fields, fix))
+    return results
+
+
+def _numeric_value_categories(
+    layer_id: str, renderer: QgsCategorizedSymbolRenderer, text_fields: set[str], fix: bool
+) -> list[NumericValueStringField]:
+    """Find the categories having a number as value, for a text field.
+
+    @param layer_id: ID of the layer
+    @param renderer: the categorized renderer
+    @param text_fields: names of the text fields of the layer
+    @param fix: True to convert the values of the categories to text
+    @return the categories found, as filters before their fix
+    """
+    # The attribute is a field name, or an expression which can be a field only, e.g. "genre"
+    attribute = renderer.classAttribute()
+    if attribute not in text_fields:
+        # Keep the expression: its nodes are deleted with it
+        expression = QgsExpression(attribute)
+        node = expression.rootNode()
+        if not isinstance(node, QgsExpressionNodeColumnRef) or node.name() not in text_fields:
+            return []
+        attribute = node.name()
+
+    results = []
+    field = QgsExpression.quotedColumnRef(attribute)
+    for index, category in enumerate(renderer.categories()):
+        value = category.value()
+        # A category can merge several values
+        values = value if isinstance(value, list) else [value]
+        if not any(_is_number(item) for item in values):
+            continue
+
+        fixed = [str(item) if _is_number(item) else item for item in values]
+        results.append(
+            NumericValueStringField(
+                layer_id,
+                category.label(),
+                f"{field} IN ({', '.join(QgsExpression.quotedValue(item) for item in values)})",
+                f"{field} IN ({', '.join(QgsExpression.quotedValue(item) for item in fixed)})",
+            )
+        )
+        if fix:
+            renderer.updateCategoryValue(index, fixed if isinstance(value, list) else fixed[0])
+    return results
+
+
+def fixed_numeric_value_expression(expression: str, text_fields: set[str]) -> str | None:
+    """Quote the numbers compared to a text field in an expression.
+
+    Only the comparisons `=`, `<>` and `IN` are fixed: the order of the texts is not the order of the numbers.
+
+    @param expression: the expression, e.g. `"genre" = 33 OR "genre" IN (21, 22)`
+    @param text_fields: names of the text fields of the layer
+    @return the expression fixed, e.g. `"genre" = '33' OR "genre" IN ('21', '22')`, None when there is
+        nothing to fix
+    """
+    parsed = QgsExpression(expression)
+    if parsed.hasParserError() or parsed.rootNode() is None:
+        return None
+
+    text, changed = _fixed_node(parsed.rootNode(), text_fields)
+    return text if changed else None
+
+
+def _fixed_node(node: QgsExpressionNode, text_fields: set[str]) -> tuple[str, bool]:
+    """Write a node of an expression, the numbers compared to a text field quoted.
+
+    The binary, unary and IN operators are walked through, the other nodes are written as they are. The nodes
+    of an expression cannot be created in Python: the expression is written again from its nodes.
+
+    @param node: the node
+    @param text_fields: names of the text fields of the layer
+    @return: the text of the node, and True when a number has been quoted
+    """
+    if isinstance(node, QgsExpressionNodeBinaryOperator):
+        left, left_changed = _fixed_node(node.opLeft(), text_fields)
+        right, right_changed = _fixed_node(node.opRight(), text_fields)
+        changed = left_changed or right_changed
+        operators = (
+            QgsExpressionNodeBinaryOperator.BinaryOperator.boEQ,
+            QgsExpressionNodeBinaryOperator.BinaryOperator.boNE,
+        )
+        if node.op() in operators:
+            # A text field on one side, a number on the other one
+            if _is_text_field(node.opLeft(), text_fields) and _is_number_literal(node.opRight()):
+                right, changed = _quoted_number(node.opRight()), True
+            elif _is_text_field(node.opRight(), text_fields) and _is_number_literal(node.opLeft()):
+                left, changed = _quoted_number(node.opLeft()), True
+
+        # Parentheses around an operand having a lower precedence, or the same one on the side of the associativity
+        left_associative = node.leftAssociative()
+        if _needs_parentheses(node.opLeft(), node.precedence(), not left_associative):
+            left = f"({left})"
+        if _needs_parentheses(node.opRight(), node.precedence(), left_associative):
+            right = f"({right})"
+        return f"{left} {node.text()} {right}", changed
+
+    if isinstance(node, QgsExpressionNodeUnaryOperator):
+        operand, changed = _fixed_node(node.operand(), text_fields)
+        if isinstance(node.operand(), QgsExpressionNodeBinaryOperator):
+            operand = f"({operand})"
+        return f"{node.text()} {operand}", changed
+
+    if isinstance(node, QgsExpressionNodeInOperator) and _is_text_field(node.node(), text_fields):
+        changed = False
+        values = []
+        for item in node.list().list():
+            if _is_number_literal(item):
+                values.append(_quoted_number(item))
+                changed = True
+            else:
+                values.append(item.dump())
+        operator = "NOT IN" if node.isNotIn() else "IN"
+        field, _ = _fixed_node(node.node(), text_fields)
+        return f"{field} {operator} ({', '.join(values)})", changed
+
+    if isinstance(node, QgsExpressionNodeColumnRef):
+        # Always quoted, QGIS 4 writes a simple field name without quotes
+        return QgsExpression.quotedColumnRef(node.name()), False
+
+    return node.dump(), False
+
+
+def _needs_parentheses(node: QgsExpressionNode, precedence: int, same_precedence: bool) -> bool:
+    """Tell if the operand of a binary operator needs parentheses.
+
+    @param node: the operand
+    @param precedence: precedence of the binary operator
+    @param same_precedence: True when an operand having the same precedence needs parentheses too
+    @return: True for a binary operator having a lower precedence, or the same one when asked
+    """
+    if not isinstance(node, QgsExpressionNodeBinaryOperator):
+        return False
+    return node.precedence() < precedence or (same_precedence and node.precedence() == precedence)
+
+
+def _quoted_number(node: QgsExpressionNodeLiteral) -> str:
+    """Write a number as a quoted text.
+
+    @param node: the literal node of the number
+    @return: e.g. '33'
+    """
+    return QgsExpression.quotedString(str(node.value()))
+
+
+def _is_text_field(node: QgsExpressionNode, text_fields: set[str]) -> bool:
+    """Tell if a node of an expression is a text field.
+
+    @param node: the node
+    @param text_fields: names of the text fields of the layer
+    @return True for a reference to a text field
+    """
+    return isinstance(node, QgsExpressionNodeColumnRef) and node.name() in text_fields
+
+
+def _is_number_literal(node: QgsExpressionNode) -> bool:
+    """Tell if a node of an expression is a number.
+
+    @param node: the node
+    @return True for an integer or a decimal number
+    """
+    return isinstance(node, QgsExpressionNodeLiteral) and _is_number(node.value())
+
+
+def _is_number(value: object) -> bool:
+    """Tell if a value is a number, not a boolean.
+
+    @param value: the value
+    @return True for an integer or a decimal number
+    """
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
 def table_type(layer: QgsVectorLayer) -> QgsAbstractDatabaseProviderConnection.TableFlag | None:

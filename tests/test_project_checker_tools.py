@@ -1,7 +1,10 @@
 from pathlib import Path
 
 from qgis.core import (
+    QgsCategorizedSymbolRenderer,
+    QgsExpression,
     QgsProject,
+    QgsRendererCategory,
     QgsRuleBasedRenderer,
     QgsSymbol,
     QgsVectorLayer,
@@ -15,7 +18,9 @@ from lizmap.project_checker_tools import (
     duplicated_layer_with_filter,
     duplicated_layer_with_filter_legend,
     duplicated_rule_key_legend,
+    fixed_numeric_value_expression,
     french_geopf_authcfg_url_parameters,
+    numeric_value_string_field,
     project_invalid_pk,
     trailing_layer_group_name,
 )
@@ -241,3 +246,122 @@ class TestProjectTable(TestCase):
 
         data = _duplicated_label_legend_layer(QgsRuleBasedRenderer(root_rule))
         self.assertDictEqual({"label-1": 1, "label": 2, "label-2": 1}, data)
+
+    def assert_same_expression(self, expected: str, result: str | None):
+        """Check that two expressions are the same, whatever their spaces.
+
+        @param expected: the expected expression
+        @param result: the expression returned, None when nothing was fixed
+        """
+        self.assertIsNotNone(result)
+        self.assertEqual(QgsExpression(expected).dump(), QgsExpression(result).dump())
+
+    def test_fixed_numeric_value_expression(self):
+        """The numbers compared to a text field are quoted, only for =, <> and IN."""
+        text_fields = {"genre", "code"}
+
+        # Equal and not equal, the field on either side
+        self.assert_same_expression("\"genre\" = '33'", fixed_numeric_value_expression(' "genre"  = 33', text_fields))
+        self.assert_same_expression("'33' <> \"genre\"", fixed_numeric_value_expression('33 <> "genre"', text_fields))
+        # A decimal number
+        self.assert_same_expression("\"code\" = '2.5'", fixed_numeric_value_expression('"code" = 2.5', text_fields))
+        # IN and NOT IN lists, a text already quoted is kept
+        self.assert_same_expression(
+            "\"genre\" IN ('21', '22', '23')",
+            fixed_numeric_value_expression("\"genre\" IN (21, 22, '23')", text_fields),
+        )
+        self.assert_same_expression(
+            "\"genre\" NOT IN ('21')", fixed_numeric_value_expression('"genre" NOT IN (21)', text_fields)
+        )
+        # Inside AND, OR and NOT, a numeric field is not changed
+        self.assert_same_expression(
+            "NOT (\"genre\" = '33' AND \"number\" = 3) OR \"code\" = '1'",
+            fixed_numeric_value_expression('NOT ("genre" = 33 AND "number" = 3) OR "code" = 1', text_fields),
+        )
+
+        # Nothing to fix: already quoted, numeric field, order comparison, boolean, invalid expression
+        self.assertIsNone(fixed_numeric_value_expression("\"genre\" = '33'", text_fields))
+        self.assertIsNone(fixed_numeric_value_expression('"number" = 33', text_fields))
+        self.assertIsNone(fixed_numeric_value_expression('"genre" > 33', text_fields))
+        self.assertIsNone(fixed_numeric_value_expression('"genre" = true', text_fields))
+        self.assertIsNone(fixed_numeric_value_expression('"genre" = = 33', text_fields))
+
+    def test_numeric_value_string_field_rules(self):
+        """Rules of a rule-based renderer comparing a text field to a number, sub-rules included, and their fix."""
+        layer = QgsVectorLayer("Point?field=genre:string&field=number:integer", "parcels", "memory")
+        symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.GeometryType.PointGeometry)
+
+        # Rules: a wrong one with a wrong sub-rule, a right one, a numeric field and the ELSE rule
+        root_rule = QgsRuleBasedRenderer.Rule(None)
+        rule_cemetery = QgsRuleBasedRenderer.Rule(symbol.clone(), filterExp='"genre" = 51', label="cemetery")
+        rule_cemetery.appendChild(
+            QgsRuleBasedRenderer.Rule(symbol.clone(), filterExp='"genre" IN (51, 52)', label="sub-rule")
+        )
+        root_rule.appendChild(rule_cemetery)
+        root_rule.appendChild(QgsRuleBasedRenderer.Rule(symbol.clone(), filterExp="\"genre\" = '65'", label="pool"))
+        root_rule.appendChild(QgsRuleBasedRenderer.Rule(symbol.clone(), filterExp='"number" = 3', label="number"))
+        root_rule.appendChild(QgsRuleBasedRenderer.Rule(symbol.clone(), filterExp="ELSE", label="others"))
+        layer.setRenderer(QgsRuleBasedRenderer(root_rule))
+
+        project = QgsProject()
+        project.addMapLayer(layer)
+
+        # The wrong rule and its sub-rule are found, not fixed yet
+        results = numeric_value_string_field(project)
+        self.assertListEqual(["cemetery", "sub-rule"], [result.label for result in results])
+        self.assertEqual(layer.id(), results[0].layer_id)
+        self.assertEqual('"genre" = 51', results[0].before)
+        self.assertEqual("\"genre\" = '51'", results[0].after)
+        self.assertEqual('"genre" = 51', layer.renderer().rootRule().children()[0].filterExpression())
+
+        # Fixed: the filters of the renderer are quoted, nothing is found anymore
+        self.assertEqual(2, len(numeric_value_string_field(project, fix=True)))
+        rules = layer.renderer().rootRule().children()
+        self.assert_same_expression("\"genre\" = '51'", rules[0].filterExpression())
+        self.assert_same_expression("\"genre\" IN ('51', '52')", rules[0].children()[0].filterExpression())
+        self.assertEqual('"number" = 3', rules[2].filterExpression())
+        self.assertListEqual([], numeric_value_string_field(project))
+
+    def test_numeric_value_string_field_categories(self):
+        """Categories having a number as value, for a text field, and their fix."""
+        layer = QgsVectorLayer("Point?field=genre:string", "parcels", "memory")
+        symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.GeometryType.PointGeometry)
+
+        # Categories: a number, a text, a list merging a number and a text
+        categories = [
+            QgsRendererCategory(33, symbol.clone(), "bridge"),
+            QgsRendererCategory("37", symbol.clone(), "tunnel"),
+            QgsRendererCategory([21, "22"], symbol.clone(), "paths"),
+        ]
+        layer.setRenderer(QgsCategorizedSymbolRenderer("genre", categories))
+
+        project = QgsProject()
+        project.addMapLayer(layer)
+
+        results = numeric_value_string_field(project)
+        self.assertListEqual(["bridge", "paths"], [result.label for result in results])
+        self.assertEqual('"genre" IN (33)', results[0].before)
+        self.assertEqual("\"genre\" IN ('33')", results[0].after)
+
+        # Fixed: the values of the categories are texts
+        numeric_value_string_field(project, fix=True)
+        values = [category.value() for category in layer.renderer().categories()]
+        self.assertListEqual(["33", "37", ["21", "22"]], values)
+        self.assertListEqual([], numeric_value_string_field(project))
+
+    def test_numeric_value_string_field_quoted_attribute(self):
+        """A categorized renderer on an expression being a text field only, e.g. "genre", is checked too."""
+        layer = QgsVectorLayer("Point?field=genre:string&field=number:integer", "parcels", "memory")
+        symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.GeometryType.PointGeometry)
+        layer.setRenderer(
+            QgsCategorizedSymbolRenderer('"genre"', [QgsRendererCategory(51, symbol.clone(), "cemetery")])
+        )
+        project = QgsProject()
+        project.addMapLayer(layer)
+        self.assertEqual(1, len(numeric_value_string_field(project)))
+
+        # A numeric field is not checked
+        layer.setRenderer(
+            QgsCategorizedSymbolRenderer("number", [QgsRendererCategory(51, symbol.clone(), "cemetery")])
+        )
+        self.assertListEqual([], numeric_value_string_field(project))

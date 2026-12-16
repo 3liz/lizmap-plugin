@@ -18,5 +18,6 @@ class TestCase:
     assertTupleEqual = case.assertTupleEqual
     assertNotEqual = case.assertNotEqual
     assertIsNone = case.assertIsNone
+    assertIsNotNone = case.assertIsNotNone
     assertIn = case.assertIn
     assertNotIn = case.assertNotIn

@@ -7,6 +7,7 @@
 * Upload - Create a Lizmap repository from the plugin, with Lizmap Web Client 3.10
 * Lizmap Web Client 3.7 is now the minimum version supported
 * Add a search bar to find a setting in all panels, reusing the QGIS search from the layer properties
+* Checks - Detect the rules or categories comparing a text field to a number, with an auto-fix
 
 ## 5.2.0 - 2026-11-25
 
