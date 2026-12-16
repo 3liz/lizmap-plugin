@@ -44,21 +44,45 @@ def _numeric_field_index(layer: QgsVectorLayer | None, field: str) -> int:
     return index
 
 
-def distinct_count(layer: QgsVectorLayer | None, field: str) -> int:
+def distinct_count(layer: QgsVectorLayer | None, field: str, limit: int = -1) -> int:
     """Count the distinct values of a field.
 
-    The data provider counts them, for example with SQL for a database layer.
+    The data provider gets them, for example with SQL for a database layer.
 
     :param layer: The vector layer.
     :param field: The field name.
-    :return: The number of distinct values, 0 if there is no layer or if the field is missing
+    :param limit: The maximum number of distinct values read, -1 for no limit.
+    :return: The number of distinct values, at most the limit, 0 if there is no layer or if the field is missing
     """
     if not layer or not field:
         return 0
     index = layer.fields().indexFromName(field)
     if index < 0:
         return 0
-    return len(layer.uniqueValues(index))
+    return len(layer.uniqueValues(index, limit))
+
+
+def estimated_distinct_count(layer: QgsVectorLayer | None, field: str, sample_size: int | None = None) -> int:
+    """Estimate the number of distinct values of a field.
+
+    The distinct values are read up to the sample size, so that the cost does not depend on
+    the size of the layer, for example with a timestamp field. Above it, the number of features
+    is used: it is the maximum number of distinct values, right for a field with almost unique values.
+
+    :param layer: The vector layer.
+    :param field: The field name.
+    :param sample_size: The maximum number of distinct values read, SAMPLE_SIZE by default.
+    :return: The estimated number of distinct values, 0 if there is no layer or if the field is missing
+    """
+    limit = sample_size if sample_size else SAMPLE_SIZE
+    # One more value than the limit tells if the limit is reached
+    count = distinct_count(layer, field, limit + 1)
+    if count <= limit or not layer:
+        return count
+
+    # The number of features is unknown for some data providers
+    features = layer.featureCount()
+    return features if features >= count else count
 
 
 def largest_absolute_value(layer: QgsVectorLayer | None, field: str) -> float | None:

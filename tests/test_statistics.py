@@ -7,6 +7,7 @@ from qgis.core import QgsFeature, QgsVectorLayer
 from lizmap.toolbelt.statistics import (
     as_number,
     distinct_count,
+    estimated_distinct_count,
     estimated_mean,
     estimated_sum,
     largest_absolute_value,
@@ -53,6 +54,21 @@ class TestStatistics(TestCase):
         self.assertEqual(0, distinct_count(weather_layer, ""))
         self.assertEqual(0, distinct_count(weather_layer, "unknown"))
         self.assertEqual(0, distinct_count(None, "month"))
+
+        # With a limit, the distinct values are read only up to it
+        self.assertEqual(2, distinct_count(weather_layer, "precipitation", 2))
+
+    def test_estimated_distinct_count(self, weather_layer: QgsVectorLayer):
+        """Test the estimate of the number of distinct values: the number of features above the sample size."""
+        self.assertEqual(2, estimated_distinct_count(weather_layer, "month"))
+        self.assertEqual(2, estimated_distinct_count(weather_layer, "month", sample_size=2))
+
+        # More distinct values than the sample size: the number of features
+        self.assertEqual(3, estimated_distinct_count(weather_layer, "month", sample_size=1))
+        self.assertEqual(3, estimated_distinct_count(weather_layer, "precipitation", sample_size=2))
+
+        self.assertEqual(0, estimated_distinct_count(weather_layer, "unknown"))
+        self.assertEqual(0, estimated_distinct_count(None, "month"))
 
     def test_largest_absolute_value(self, weather_layer: QgsVectorLayer):
         """Test the largest absolute value of a field, NULL values ignored."""

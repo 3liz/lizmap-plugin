@@ -18,10 +18,10 @@ from qgis.PyQt.QtWidgets import (
 
 from lizmap.definitions.base import InputType, InputTypeError
 from lizmap.definitions.dataviz import (
-    COMBINABLE_GRAPH_TYPES,
-    UNIT_GRAPH_TYPES,
     DatavizDefinitions,
     GraphType,
+    trace_setting_available,
+    trace_setting_value,
 )
 from lizmap.definitions.definitions import LwcVersions
 from lizmap.forms.base_edition_dialog import BaseEditionDialog, UnknownError
@@ -180,7 +180,8 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
         trace_data = {}
         collection_definition = self.config.layer_config["traces"]
         for i, sub_key in enumerate(collection_definition["items"]):
-            input_type = self.config.layer_config[sub_key]["type"]
+            definition = self.config.layer_config[sub_key]
+            input_type = definition["type"]
             item = self.traces.item(row, i)
 
             if item is None:
@@ -195,15 +196,9 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
                 raise CellError(f"Cell has no data ({row}, {i})")
 
             if input_type in (InputType.Field, InputType.Color, InputType.List, InputType.Text, InputType.CheckBox):
-                trace_data[sub_key] = cell
-                # No trace type nor axis if the chart does not combine several trace types,
-                # no unit if the chart does not display it
-                if sub_key in ("trace_type", "trace_axis") and not self._has_trace_type():
-                    trace_data[sub_key] = ""
-                if sub_key == "trace_axis_reversed" and not self._has_trace_type():
-                    trace_data[sub_key] = False
-                if sub_key == "trace_unit" and self._current_graph_type() not in UNIT_GRAPH_TYPES:
-                    trace_data[sub_key] = ""
+                # A setting not available for the chart type, like the trace type for a pie chart,
+                # is saved empty
+                trace_data[sub_key] = trace_setting_value(definition, self._current_graph_type(), cell)
             else:
                 raise InputTypeError(f'InputType "{input_type}" not implemented')
 
@@ -224,13 +219,6 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
             if item_enum.value["data"] == graph:
                 return item_enum
         raise UnknownError("Error with list")
-
-    def _has_trace_type(self) -> bool:
-        """Tell if each trace of the chart selected in the form can have its own type.
-
-        :return: True if the chart type allows combining several trace types
-        """
-        return self._current_graph_type() in COMBINABLE_GRAPH_TYPES
 
     def _other_traces(self, row: int | None = None) -> list[dict]:
         """Get the traces of the table, except the one edited.
@@ -277,13 +265,20 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
                 self.traces.setItem(row, i, cell)
                 continue
 
+            input_type = self.config.layer_config[key]["type"]
             if not value:
-                cell.setText("")
                 cell.setData(Qt.ItemDataRole.UserRole, "")
+                # The label of the empty item of a list, like "Same as the chart" for the trace type
+                text = ""
+                if input_type == InputType.List:
+                    for item_enum in self.config.layer_config[key].get("items") or []:
+                        if item_enum.value["data"] == "":
+                            text = item_enum.value["label"]
+                            break
+                cell.setText(text)
                 self.traces.setItem(row, i, cell)
                 continue
 
-            input_type = self.config.layer_config[key]["type"]
             if input_type == InputType.Field:
                 cell.setText(value)
                 cell.setData(Qt.ItemDataRole.UserRole, value)
@@ -320,9 +315,11 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
                             icon = item_enum.value.get("icon")
                             break
                     else:
-                        msg = f'Error with value = "{value}" in list "{key}"'
-                        LOGGER.critical(msg)
-                        raise InputTypeError(msg)
+                        # An unknown value, for example from a newer version of the plugin:
+                        # displayed and kept as it is, so that the configuration can still be loaded
+                        LOGGER.warning(f'Unknown value "{value}" in the list "{key}" of the trace')
+                        text = value
+                        icon = None
                     cell.setText(text)
                     if icon:
                         cell.setIcon(QIcon(icon))
@@ -450,12 +447,11 @@ class DatavizEditionDialog(BaseEditionDialog, CLASS):
         self.trace_combo.setVisible(is_html_template)
         self.display_legend.setVisible(not is_html_template)
 
-        # Trace type and axis, only for the charts combining several trace types,
-        # and unit only for the charts displaying it
-        items = self.config.layer_config["traces"]["items"]
-        for key in ("trace_type", "trace_axis", "trace_axis_reversed"):
-            self.traces.setColumnHidden(items.index(key), graph not in COMBINABLE_GRAPH_TYPES)
-        self.traces.setColumnHidden(items.index("trace_unit"), graph not in UNIT_GRAPH_TYPES)
+        # The columns of the trace settings not available for the chart type are hidden,
+        # like the trace type and axis, only for the charts combining several trace types
+        for column, key in enumerate(self.config.layer_config["traces"]["items"]):
+            definition = self.config.layer_config[key]
+            self.traces.setColumnHidden(column, not trace_setting_available(definition, graph))
 
         # Add more trace button
         self.check_trace_action()

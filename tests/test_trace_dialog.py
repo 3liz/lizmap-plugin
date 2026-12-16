@@ -1,11 +1,12 @@
 from collections import OrderedDict
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
 from qgis.core import QgsFeature, QgsProject, QgsVectorLayer
 
-from lizmap.definitions.dataviz import GraphType
+from lizmap.definitions.dataviz import GraphType, represent_traces
 from lizmap.definitions.definitions import LwcVersions
 from lizmap.forms.trace_dataviz_edition import TraceDatavizEditionDialog, values_magnitude
 from lizmap.qt_style_sheets import NEW_FEATURE_CSS
@@ -153,11 +154,13 @@ class TestTraceDialog(TestCase):
         self.assertFalse(dialog.trace_type.isVisible())
         self.assertEqual("", dialog.save_form()["trace_type"])
 
-        # For a bar chart, the chart type is selected by default
+        # For a bar chart, "Same as the chart" is selected by default: no type is saved, so that
+        # the trace follows the chart if its type is changed later
         dialog = TraceDatavizEditionDialog(None, layer, GraphType.Bar, [])
         self.assertTrue(dialog.has_trace_type())
-        self.assertEqual("bar", dialog.trace_type.currentData())
-        self.assertEqual("bar", dialog.save_form()["trace_type"])
+        self.assertEqual(0, dialog.trace_type.currentIndex())
+        self.assertEqual("", dialog.trace_type.currentData())
+        self.assertEqual("", dialog.save_form()["trace_type"])
         self.assertEqual("primary", dialog.save_form()["trace_axis"])
 
         # A scatter trace in the bar chart
@@ -180,8 +183,13 @@ class TestTraceDialog(TestCase):
         data["trace_type"] = ""
         data["trace_axis"] = ""
         dialog.load_form(data)
-        self.assertEqual("bar", dialog.trace_type.currentData())
+        self.assertEqual("", dialog.trace_type.currentData())
         self.assertEqual("primary", dialog.trace_axis.currentData())
+
+        # A missing type also
+        dialog.trace_type.setCurrentIndex(dialog.trace_type.findData("scatter"))
+        dialog.load_form(OrderedDict(y_field="name"))
+        self.assertEqual("", dialog.trace_type.currentData())
 
     def test_axis_and_unit(self, layer: QgsVectorLayer):
         """Test the axis and the unit, available only for some chart types."""
@@ -234,6 +242,13 @@ class TestTraceDialog(TestCase):
         self.assertIsNone(values_magnitude(weather_layer, "precipitation", "sum", ""))
         self.assertIsNone(values_magnitude(None, "precipitation", "max", "month"))
 
+    def test_values_magnitude_unknown_count(self):
+        """Test the estimation of a count is not done if the data provider does not know the number of features."""
+        layer = MagicMock()
+        layer.fields().indexFromName.return_value = 0
+        layer.featureCount.return_value = -1
+        self.assertIsNone(values_magnitude(layer, "precipitation", "count", "month", 2))
+
     def test_values_magnitude_groups(self, weather_layer: QgsVectorLayer):
         """Test the estimation with the number of X values already known: not counted again."""
         self.assertEqual(600.0, values_magnitude(weather_layer, "precipitation", "sum", "month", 1))
@@ -276,6 +291,39 @@ class TestTraceDialog(TestCase):
         )
         dialog.y_field.setField("precipitation")
         self.assertFalse(dialog.axis_suggested())
+
+    def test_axis_suggestion_not_on_load(self, weather_layer: QgsVectorLayer):
+        """Test the layer is read neither in the constructor nor while loading a trace, but when the dialog is shown."""
+        temperature = {"y_field": "temperature", "trace_aggregation": "avg", "trace_axis": "primary"}
+        dialog = TraceDatavizEditionDialog(
+            None, weather_layer, GraphType.Bar, [], other_traces=[temperature], x_field="month"
+        )
+        self.assertDictEqual({}, dialog._magnitudes)
+
+        dialog.load_form(OrderedDict(y_field="precipitation", trace_aggregation="sum", trace_axis="primary"))
+        self.assertDictEqual({}, dialog._magnitudes)
+        self.assertFalse(dialog.axis_suggestion.isVisibleTo(dialog))
+
+        # Checked once when the dialog is shown
+        dialog.show()
+        try:
+            self.assertEqual(2, len(dialog._magnitudes))
+            self.assertTrue(dialog.axis_suggestion.isVisible())
+        finally:
+            dialog.close()
+
+    def test_represent_traces(self):
+        """Test the tooltip of the traces shows the label of the trace type, only if it is not the chart type."""
+        html = represent_traces(
+            [
+                {"y_field": "precipitation", "trace_type": "bar"},
+                {"y_field": "temperature", "trace_type": ""},
+                {"y_field": "wind", "trace_type": "unknown"},
+            ]
+        )
+        self.assertIn("<li>precipitation: [Bar] </li>", html)
+        self.assertIn("<li>temperature: </li>", html)
+        self.assertIn("<li>wind: [unknown] </li>", html)
 
     def test_trace_name(self, layer: QgsVectorLayer):
         """Test the name of the trace: empty by default, trimmed when saved."""

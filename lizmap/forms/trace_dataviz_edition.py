@@ -6,18 +6,18 @@ from collections import OrderedDict
 from typing import TYPE_CHECKING
 
 from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtGui import QColor
+from qgis.PyQt.QtGui import QColor, QShowEvent
 from qgis.PyQt.QtWidgets import QDialog, QDialogButtonBox, QWidget
 from qgis.utils import OverrideCursor
 
 from lizmap.definitions.base import InputType, InputTypeError
 from lizmap.definitions.dataviz import (
-    COMBINABLE_GRAPH_TYPES,
-    UNIT_GRAPH_TYPES,
     AggregationType,
     DatavizDefinitions,
     GraphType,
     TraceAxis,
+    trace_setting_available,
+    trace_setting_value,
 )
 from lizmap.definitions.definitions import LwcVersions
 from lizmap.forms.base_edition_dialog import fill_list_widget
@@ -25,7 +25,7 @@ from lizmap.qt_style_sheets import NEW_FEATURE_CSS
 from lizmap.toolbelt.convert import as_boolean
 from lizmap.toolbelt.i18n import tr
 from lizmap.toolbelt.resources import load_ui
-from lizmap.toolbelt.statistics import distinct_count, estimated_sum, largest_absolute_value
+from lizmap.toolbelt.statistics import estimated_distinct_count, estimated_sum, largest_absolute_value
 
 if TYPE_CHECKING:
     from qgis.core import QgsVectorLayer
@@ -54,7 +54,8 @@ def values_magnitude(
     The estimation is quick, even on a heavy layer. Without aggregation, or with an aggregation
     giving a value of the field (average, maximum…), it is the largest absolute value of the field,
     given by the data provider. For a count or a sum, it is the number of features or their sum,
-    divided by the number of distinct X values. The sum is estimated from a sample of the features.
+    divided by the number of distinct X values. The sum and the number of distinct X values are
+    estimated from a sample.
 
     :param layer: The vector layer of the chart.
     :param y_field: The Y field of the trace.
@@ -69,11 +70,13 @@ def values_magnitude(
     # Count or sum by X value: the mean value of a group
     if aggregation in (AggregationType.Count.value["data"], AggregationType.Sum.value["data"]):
         if groups is None:
-            groups = distinct_count(layer, x_field)
+            groups = estimated_distinct_count(layer, x_field)
         if groups == 0:
             return None
         if aggregation == AggregationType.Count.value["data"]:
-            return layer.featureCount() / groups
+            # The number of features is unknown for some data providers
+            count = layer.featureCount()
+            return count / groups if count >= 0 else None
         # The sum is estimated from a sample, to avoid reading all the features
         total = estimated_sum(layer, y_field, absolute=True)
         return total / groups if total is not None else None
@@ -149,19 +152,18 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         fill_list_widget(self.trace_aggregation, self.config.layer_config["trace_aggregation"])
         fill_list_widget(self.trace_axis, self.config.layer_config["trace_axis"])
 
-        # The trace type can be chosen only in the charts combining several trace types,
-        # the type of the chart is selected by default
-        self.label_trace_type.setVisible(self.has_trace_type())
-        self.trace_type.setVisible(self.has_trace_type())
-        self._select_chart_trace_type()
+        # The trace type and the value axis can be chosen only in the charts combining several
+        # trace types, the unit also in a pie chart: the chart types are given by the definitions
+        for key in self.config.layer_config["traces"]["items"]:
+            definition = self.config.layer_config[key]
+            if "graph_types" not in definition:
+                continue
+            available = trace_setting_available(definition, self._graph)
+            definition["widget"].setVisible(available)
+            if definition.get("label"):
+                definition["label"].setVisible(available)
 
-        # The value axis can be chosen in the same charts, the unit also in a pie chart
-        self.label_trace_axis.setVisible(self.has_trace_type())
-        self.trace_axis.setVisible(self.has_trace_type())
-        self.trace_axis_reversed.setVisible(self.has_trace_type())
         self.trace_axis_reversed.setToolTip(self.config.layer_config["trace_axis_reversed"]["tooltip"])
-        self.label_trace_unit.setVisible(self.has_unit())
-        self.trace_unit.setVisible(self.has_unit())
         self.trace_unit.setPlaceholderText(tr('For example "mm" or "°C"'))
         self.trace_unit.setToolTip(self.config.layer_config["trace_unit"]["tooltip"])
 
@@ -209,6 +211,15 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         self.color.setVisible(not histo_2d)
 
         self.version_lwc()
+        # The secondary axis suggestion reads the layer: it is checked when the dialog is shown,
+        # after the trace is loaded, not in the constructor
+
+    def showEvent(self, event: QShowEvent) -> None:
+        """Check the secondary axis suggestion when the dialog is shown.
+
+        :param event: The show event.
+        """
+        super().showEvent(event)
         self.check_axis_suggestion()
 
     def version_lwc(self) -> None:
@@ -231,22 +242,14 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
 
         :return: True if the chart type allows combining several trace types
         """
-        return self._graph in COMBINABLE_GRAPH_TYPES
-
-    def _select_chart_trace_type(self) -> None:
-        """Select the type of the chart in the trace type list, if the chart allows it."""
-        if not self.has_trace_type():
-            return
-        index = self.trace_type.findData(self._graph.value["data"])
-        if index >= 0:
-            self.trace_type.setCurrentIndex(index)
+        return trace_setting_available(self.config.layer_config["trace_type"], self._graph)
 
     def has_unit(self) -> bool:
         """Tell if the unit of the values of the trace can be given.
 
         :return: True if the chart type displays the unit
         """
-        return self._graph in UNIT_GRAPH_TYPES
+        return trace_setting_available(self.config.layer_config["trace_unit"], self._graph)
 
     def _magnitude(self, y_field: str, aggregation: str | None) -> float | None:
         """Get the order of magnitude of the values of a trace, computed only once.
@@ -263,7 +266,7 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
         with OverrideCursor(Qt.CursorShape.WaitCursor):
             by_group = aggregation in (AggregationType.Count.value["data"], AggregationType.Sum.value["data"])
             if by_group and self._groups is None:
-                self._groups = distinct_count(self._layer, self._x_field)
+                self._groups = estimated_distinct_count(self._layer, self._x_field)
             self._magnitudes[key] = values_magnitude(
                 self._layer, y_field, aggregation, self._x_field, self._groups
             )
@@ -349,26 +352,44 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
                 else:
                     value = widget.color().name()
             elif definition["type"] == InputType.CheckBox:
-                # The axis is not reversed if the chart has no axis option
-                value = definition["widget"].isChecked() and self.has_trace_type()
+                value = definition["widget"].isChecked()
             elif definition["type"] == InputType.Text:
                 value = definition["widget"].text().strip()
-                # No unit if the chart does not display it
-                if key == "trace_unit" and not self.has_unit():
-                    value = ""
             elif definition["type"] == InputType.List:
                 value = definition["widget"].currentData()
-                # No trace type if the chart does not combine several trace types
-                if key in ("trace_type", "trace_axis") and not self.has_trace_type():
-                    value = ""
             else:
                 raise InputTypeError(f'InputType "{definition["type"]}" not implemented')
 
-            data[key] = value
+            # A setting not available for the chart type is saved empty
+            data[key] = trace_setting_value(definition, self._graph, value)
         return data
 
     def load_form(self, data: OrderedDict) -> None:
-        """Load a dictionary into the form."""
+        """Load a dictionary into the form.
+
+        The secondary axis suggestion is not checked for each loaded setting, but only once
+        at the end, if the dialog is already shown, or when it is shown.
+
+        :param data: The trace data.
+        """
+        # Block the signals of the settings used by the secondary axis suggestion
+        widgets = (self.y_field, self.trace_aggregation, self.trace_axis)
+        for widget in widgets:
+            widget.blockSignals(True)
+        try:
+            self._load_settings(data)
+        finally:
+            for widget in widgets:
+                widget.blockSignals(False)
+
+        if self.isVisible():
+            self.check_axis_suggestion()
+
+    def _load_settings(self, data: OrderedDict) -> None:
+        """Load the settings of a trace into the widgets.
+
+        :param data: The trace data.
+        """
         for key in self.config.layer_config["traces"]["items"]:
             definition = self.config.layer_config[key]
             value = data.get(key)
@@ -390,10 +411,9 @@ class TraceDatavizEditionDialog(QDialog, CLASS):
                 # means no aggregation
                 if key == "trace_aggregation" and value == "":
                     value = AggregationType.No.value["data"]
-                # An empty trace type means the type of the chart
+                # An empty or missing trace type means the type of the chart
                 if key == "trace_type" and not value:
-                    self._select_chart_trace_type()
-                    continue
+                    value = ""
                 # An empty axis means the primary axis
                 if key == "trace_axis" and not value:
                     value = TraceAxis.Primary.value["data"]

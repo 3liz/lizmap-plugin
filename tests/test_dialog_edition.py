@@ -139,6 +139,17 @@ class TestEditionDialog(TestCase):
         # Each trace can be read from its row, to be edited
         self.assertDictEqual(data[1], dialog._trace_row_data(1))
 
+        # The empty trace type is displayed with its label
+        column = dialog.config.layer_config["traces"]["items"].index("trace_type")
+        self.assertEqual("Same as the chart", dialog.traces.item(1, column).text())
+
+        # An unknown value, from a newer version, is kept and does not prevent loading the configuration
+        unknown = dict(data[0], trace_type="line")
+        dialog.load_collection([unknown])
+        self.assertEqual("line", dialog.traces.item(2, column).text())
+        self.assertEqual("line", dialog._trace_row_data(2)["trace_type"])
+        dialog.traces.removeRow(2)
+
         # The trace type column is visible for a scatter chart
         column = dialog.config.layer_config["traces"]["items"].index("trace_type")
         assert not dialog.traces.isColumnHidden(column)
