@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import contextlib
 import os
-import re
 
 from math import isnan
 from pathlib import Path
@@ -43,6 +42,7 @@ from qgis.utils import OverrideCursor
 from qgis.utils import plugins as all_plugins
 
 from lizmap.config import MappingQgisGeometryType
+from lizmap.config.layer_config import LayerConfig
 from lizmap.definitions.definitions import (
     DEV_VERSION_PREFIX,
     DURATION_WARNING_BAR,
@@ -673,76 +673,8 @@ class ProjectManager(LizmapProtocol):
                 if len(ls) > 1:
                     layer_options["styles"] = ls
 
-            # Loop through the layer options and set properties from the dictionary
-            for key, val in self.layer_options_list.items():
-                property_value = v[key]
-                if val["type"] == "string":
-                    if val["wType"] in ("text", "textarea"):
-                        property_value = str(property_value)
-                    elif val["wType"] == "list" and isinstance(property_value, tuple):
-                        # Process later, do not cast for now
-                        pass
-                    else:
-                        property_value = str(property_value)
-                elif val["type"] == "integer":
-                    try:
-                        property_value = int(property_value)
-                    except (TypeError, ValueError):
-                        property_value = 1
-                elif val["type"] in ("boolean", "radio") and not val.get("use_proper_boolean"):
-                    property_value = str(property_value)
-
-                if key == "link":
-                    # TODO check media or ../media
-                    pass
-
-                if key == "legend_image_option" and isinstance(property_value, tuple):
-                    property_value = property_value[0]
-
-                layer_options[key] = property_value
-
-            # Cache Metatile: unset metatileSize if empty
-            # this is to avoid, but LWC must change accordingly to avoid using empty metatileSize
-            # (2.2.0 does not handle it)
-
-            # unset metatileSize
-            meta_tile_size = layer_options.get("metatileSize")
-            if (
-                meta_tile_size is not None
-                and isinstance(meta_tile_size, str)
-                and not re.match(r"\d,\d", meta_tile_size)
-            ):
-                del layer_options["metatileSize"]
-
-            # unset cacheExpiration if False
-            cached = layer_options.get("cached")
-            if cached and not ambiguous_to_bool(cached):
-                del layer_options["cacheExpiration"]
-
-            # unset clientCacheExpiration if not needed
-            client_cache = layer_options.get("clientCacheExpiration")
-            if client_cache and client_cache < 0:
-                del layer_options["clientCacheExpiration"]
-
-            # unset externalWms if False
-            external_wms = layer_options.get("externalWmsToggle")
-            if external_wms and not ambiguous_to_bool(external_wms):
-                del layer_options["externalWmsToggle"]
-
-            # unset source project and repository if needed
-            source_repository = layer_options.get("sourceRepository")
-            source_project = layer_options.get("sourceProject")
-            if not source_repository or not source_project:
-                del layer_options["sourceRepository"]
-                del layer_options["sourceProject"]
-
-            # set popupSource to auto if set to lizmap and no lizmap conf found
-            if (
-                ambiguous_to_bool(layer_options["popup"])
-                and layer_options["popupSource"] == "lizmap"
-                and layer_options["popupTemplate"] == ""
-            ):
-                layer_options["popupSource"] = "auto"
+            # Options of the layer or the group, from the typed model
+            layer_options.update(LayerConfig.from_dict(v).to_cfg(lwc_version))
 
             if (
                 layer_options.get("geometryType") in ("point", "line", "polygon")
@@ -772,10 +704,6 @@ class ProjectManager(LizmapProtocol):
                         layer_options["externalWmsToggle"] = str(False)
                 else:
                     layer_options["externalWmsToggle"] = str(False)
-
-            layer_options.pop("serverFrame", None)
-
-            layer_options.pop("popupFrame", None)
 
             # Add DXF export setting if applicable
             # Write settings regardless of global enable state to preserve user choices
