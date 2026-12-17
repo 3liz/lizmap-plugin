@@ -5197,6 +5197,23 @@ This is different to the map maximum extent (defined in QGIS project properties,
                       </property>
                      </widget>
                     </item>
+                    <item row="4" column="0">
+                     <widget class="QLabel" name="label_numeric_value_string_field">
+                      <property name="text">
+                       <string>Quote the numbers compared to a text field in the rules and categories of the symbology</string>
+                      </property>
+                      <property name="wordWrap">
+                       <bool>true</bool>
+                      </property>
+                     </widget>
+                    </item>
+                    <item row="4" column="1">
+                     <widget class="QPushButton" name="button_numeric_value_string_field">
+                      <property name="text">
+                       <string>Quote the numbers compared to a text field</string>
+                      </property>
+                     </widget>
+                    </item>
                    </layout>
                   </item>
                   <item>
@@ -6397,6 +6414,7 @@ This is different to the map maximum extent (defined in QGIS project properties,
   <tabstop>button_convert_ssl</tabstop>
   <tabstop>button_use_estimated_md</tabstop>
   <tabstop>button_simplify_geom</tabstop>
+  <tabstop>button_numeric_value_string_field</tabstop>
   <tabstop>scrollArea_14</tabstop>
   <tabstop>checkbox_save_project</tabstop>
   <tabstop>radio_beginner</tabstop>

@@ -474,6 +474,30 @@ class Checks:
             Severities().important,
             QIcon(":/images/themes/default/rendererRuleBasedSymbol.svg"),
         )
+        self.NumericValueStringField = Check(
+            "numeric_value_string_field",
+            tr("A rule or a category compares a text field to a number"),
+            tr(
+                "The symbology compares a text field to a number, e.g. <code>\"code\" = 33</code>. QGIS sends "
+                "this filter to the database: PostgreSQL refuses to compare a text to a number, so QGIS Server "
+                "sends the request again without the filter, loading all the features. Errors are written in the "
+                "QGIS Server logs, maps are slower. QGIS Desktop does not show it."
+            ),
+            ("<ul><li>{}</li><li>{}</li><li>{}</li></ul>").format(
+                qgis_auto_fix_button,
+                tr(
+                    "Or, in the symbology of the layer, quote the values compared to the text field: "
+                    "<code>\"code\" = '33'</code>, or classify the categories again."
+                ),
+                tr(
+                    "If the same style is used in other projects, save it in a QML file or in the database, "
+                    "then load it in these projects."
+                ),
+            ),
+            Levels.Layer,
+            Severities().important,
+            QIcon(":/images/themes/default/rendererRuleBasedSymbol.svg"),
+        )
         self.DuplicatedRuleKeyLabelLegend = Check(
             "duplicated_labels_legend",
             tr('The layer has some duplicated "labels" within its own legend'),

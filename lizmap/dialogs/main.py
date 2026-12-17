@@ -62,6 +62,7 @@ from lizmap.project_checker_tools import (
     PREVENT_ECW,
     PREVENT_OTHER_DRIVE,
     PREVENT_SERVICE,
+    numeric_value_string_field,
     set_project_trust_layer_metadata,
     simplify_provider_side,
     use_estimated_metadata,
@@ -310,6 +311,10 @@ class LizmapDialog(QDialog, FORM_CLASS):
 
         self.button_simplify_geom.clicked.connect(self.fix_simplify_geom_provider)
         self.button_simplify_geom.setIcon(QIcon(":images/themes/default/mIconPostgis.svg"))
+
+        self.button_numeric_value_string_field.clicked.connect(self.fix_numeric_value_string_field)
+        self.button_numeric_value_string_field.setIcon(
+            QIcon(":images/themes/default/rendererRuleBasedSymbol.svg"))
 
         self.buttonBox.button(QDialogButtonBox.StandardButton.Help).setToolTip(tr(
             'Open the help in the web-browser'
@@ -621,6 +626,10 @@ class LizmapDialog(QDialog, FORM_CLASS):
         self.label_simplify.setToolTip(tooltip)
         self.button_simplify_geom.setToolTip(tooltip)
 
+        tooltip = self.checks.NumericValueStringField.html_tooltip(lizmap_cloud)
+        self.label_numeric_value_string_field.setToolTip(tooltip)
+        self.button_numeric_value_string_field.setToolTip(tooltip)
+
     def has_auto_fix(self) -> bool:
         """ Return if an auto-fix is enabled. """
         return any([
@@ -628,6 +637,7 @@ class LizmapDialog(QDialog, FORM_CLASS):
             self.button_use_estimated_md.isEnabled(),
             self.button_trust_project.isEnabled(),
             self.button_simplify_geom.isEnabled(),
+            self.button_numeric_value_string_field.isEnabled(),
         ])
 
     def enabled_ssl_button(self, status: bool):
@@ -646,12 +656,20 @@ class LizmapDialog(QDialog, FORM_CLASS):
         """ Enable or not the button. """
         self.button_simplify_geom.setEnabled(status)
 
+    def enabled_numeric_value_string_field(self, status: bool):
+        """ Enable or not the button fixing the rules or categories comparing a text field to a number.
+
+        @param status: True to enable the button
+        """
+        self.button_numeric_value_string_field.setEnabled(status)
+
     def enable_all_fixer_buttons(self, status: bool):
         """ Enable or disable all buttons about fixing the project. """
         self.enabled_ssl_button(status)
         self.enabled_estimated_md_button(status)
         self.enabled_trust_project(status)
         self.enabled_simplify_geom(status)
+        self.enabled_numeric_value_string_field(status)
 
     def copy_clip_board_summary_table(self):
         """ Export the table as Markdown in the clipboard. """
@@ -1564,6 +1582,27 @@ class LizmapDialog(QDialog, FORM_CLASS):
         else:
             msg = tr('{} layer updated').format(count)
         self.display_message_bar(tr("Simplify geometry on the provider side"), msg, Qgis.MessageLevel.Success)
+
+    def fix_numeric_value_string_field(self):
+        """ Quote the numbers compared to a text field in the rules and categories of the layers. """
+        self.enabled_numeric_value_string_field(False)
+        with OverrideCursor(Qt.CursorShape.WaitCursor):
+            results = numeric_value_string_field(self.project, fix=True)
+
+        # Redraw the layers fixed, their legend has changed
+        layer_ids = {result.layer_id for result in results}
+        for layer_id in layer_ids:
+            layer = self.project.mapLayer(layer_id)
+            layer.triggerRepaint()
+            if iface:
+                iface.layerTreeView().refreshLayerSymbology(layer_id)
+
+        count = len(layer_ids)
+        if count >= 2:
+            msg = tr('{} layers updated').format(count)
+        else:
+            msg = tr('{} layer updated').format(count)
+        self.display_message_bar(tr("Text field compared to a number"), msg, Qgis.MessageLevel.Success)
 
     def activateWindow(self):
         """ When the dialog displayed, to trigger functions in the plugin when the dialog is opening. """
