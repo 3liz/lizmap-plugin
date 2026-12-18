@@ -220,8 +220,9 @@ class BaseEditionDialog(QDialog):
                         label = layer_config.get("label")
                         if label:
                             label.setStyleSheet(NEW_FEATURE_CSS)
-                        if layer_config["type"] == InputType.CheckBox:
-                            layer_config.get("widget").setStyleSheet(NEW_FEATURE_CSS)
+                        # A checkbox may be in another dialog, for example a trace of a chart
+                        if layer_config["type"] == InputType.CheckBox and layer_config.get("widget"):
+                            layer_config["widget"].setStyleSheet(NEW_FEATURE_CSS)
             else:
                 for layer_config in self.config.layer_config.values():
                     version = layer_config.get("version")
@@ -229,8 +230,9 @@ class BaseEditionDialog(QDialog):
                         label = layer_config.get("label")
                         if label:
                             label.setStyleSheet("")
-                        if layer_config["type"] == InputType.CheckBox:
-                            layer_config.get("widget").setStyleSheet("")
+                        # A checkbox may be in another dialog, for example a trace of a chart
+                        if layer_config["type"] == InputType.CheckBox and layer_config.get("widget"):
+                            layer_config["widget"].setStyleSheet("")
 
             if lwc_version == current_version:
                 found = True

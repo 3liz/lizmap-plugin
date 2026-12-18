@@ -1,6 +1,7 @@
 """Definitions for dataviz."""
 
 from enum import Enum, unique
+from typing import Any
 
 from qgis.core import QgsVectorLayer
 
@@ -78,6 +79,85 @@ class GraphType(Enum):
 
 
 @unique
+class TraceType(Enum):
+    """The types of a trace which can be combined in the same chart.
+
+    The bars and the scatter lines share the same cartesian axes. The empty value, the default one,
+    means the type of the chart: the trace follows the chart if its type is changed later.
+    """
+
+    Chart = {
+        "data": "",
+        "label": tr("Same as the chart"),
+        "tooltip": tr("The trace is drawn with the type of the chart"),
+    }
+    Bar = {
+        "data": "bar",
+        "label": tr("Bar"),
+        "icon": resources_path("icons", "plots", "barplot.svg"),
+    }
+    Scatter = {
+        "data": "scatter",
+        "label": tr("Scatter"),
+        "icon": resources_path("icons", "plots", "scatterplot.svg"),
+    }
+
+
+@unique
+class TraceAxis(Enum):
+    """The value axis of a trace."""
+
+    Primary = {
+        "data": "primary",
+        "label": tr("Primary (left)"),
+        "tooltip": tr("The axis on the left, or at the bottom for horizontal bars"),
+    }
+    Secondary = {
+        "data": "secondary",
+        "label": tr("Secondary (right)"),
+        "tooltip": tr("The axis on the right, or at the top for horizontal bars"),
+    }
+
+
+# The chart types in which each trace can have its own type and its own value axis
+COMBINABLE_GRAPH_TYPES = (GraphType.Bar, GraphType.Scatter)
+
+# The chart types in which the unit of the values can be given, not the histograms
+# which display a number of features
+UNIT_GRAPH_TYPES = (GraphType.Bar, GraphType.Scatter, GraphType.Pie, GraphType.Polar, GraphType.Sunburst)
+
+
+def trace_setting_available(definition: dict, graph: GraphType) -> bool:
+    """Tell if a setting of a trace is available for a chart type.
+
+    The chart types are given by the "graph_types" key of the definition of the setting.
+    A setting without this key is available for all the chart types.
+
+    :param definition: The definition of the trace setting.
+    :param graph: The type of the chart.
+    :return: True if the setting is available for this chart type
+    """
+    graph_types = definition.get("graph_types")
+    return graph_types is None or graph in graph_types
+
+
+def trace_setting_value(definition: dict, graph: GraphType, value: Any) -> Any:
+    """Get the value of a trace setting to save, according to the chart type.
+
+    A setting which is not available for the chart type is saved empty, or False for a checkbox,
+    so that a value chosen for another chart type is not kept.
+
+    :param definition: The definition of the trace setting.
+    :param graph: The type of the chart.
+    :param value: The value of the setting in the form.
+    :return: The value to save
+    """
+    if trace_setting_available(definition, graph):
+        return value
+    return False if definition["type"] == InputType.CheckBox else ""
+
+
+@unique
 class AggregationType(Enum):
     Sum = {
         "data": "sum",
@@ -129,6 +209,29 @@ def represent_traces(data: dict) -> str:
         y_field = trace.get("y_field")
         if y_field:
             html += f"<li>{y_field}: "
+
+            trace_name = trace.get("trace_name")
+            if trace_name:
+                html += f'"{trace_name}" '
+
+            # The label of the trace type, only if it is not the type of the chart
+            trace_type = trace.get("trace_type")
+            if trace_type:
+                label = next(
+                    (item.value["label"] for item in TraceType if item.value["data"] == trace_type),
+                    trace_type,
+                )
+                html += f"[{label}] "
+
+            if trace.get("trace_axis") == TraceAxis.Secondary.value["data"]:
+                html += f"({tr('secondary axis')}) "
+
+            if trace.get("trace_axis_reversed"):
+                html += f"({tr('reversed axis')}) "
+
+            trace_unit = trace.get("trace_unit")
+            if trace_unit:
+                html += f"{trace_unit} "
 
             trace_aggregation = trace.get("trace_aggregation")
             if trace_aggregation:
@@ -209,7 +312,12 @@ class DatavizDefinitions(BaseDefinitions):
             "tooltip": tr("Textual representations of traces"),
             "items": [
                 "y_field",
+                "trace_name",
+                "trace_type",
                 "trace_aggregation",
+                "trace_axis",
+                "trace_axis_reversed",
+                "trace_unit",
                 "color",
                 "colorfield",
                 "z_field",
@@ -224,6 +332,33 @@ class DatavizDefinitions(BaseDefinitions):
             "default": "",
             "tooltip": tr("The Y field of your graph."),
         }
+        self._layer_config["trace_name"] = {
+            "plural": "trace_name{}",
+            "type": InputType.Text,
+            "header": tr("Name"),
+            "default": "",
+            "tooltip": tr(
+                "The name of the trace, displayed in the legend and when hovering the chart. "
+                "Empty means the alias of the Y field, or its name."
+            ),
+            # The name by trace is available since LWC 3.11
+            "version": LwcVersions.Lizmap_3_11,
+        }
+        self._layer_config["trace_type"] = {
+            "plural": "trace_type{}",
+            "type": InputType.List,
+            "header": tr("Trace type"),
+            "items": TraceType,
+            "default": TraceType.Chart,
+            # The chart types in which this setting is available
+            "graph_types": COMBINABLE_GRAPH_TYPES,
+            "tooltip": tr(
+                'For a "bar" or a "scatter" chart, each trace can be drawn with its own type, '
+                "for example a line above bars. Empty means the type of the chart."
+            ),
+            # The type by trace is available since LWC 3.11
+            "version": LwcVersions.Lizmap_3_11,
+        }
         self._layer_config["trace_aggregation"] = {
             "plural": "trace_aggregation{}",
             "type": InputType.List,
@@ -235,6 +370,46 @@ class DatavizDefinitions(BaseDefinitions):
                 "graph."
             ),
             # The aggregation by trace is available since LWC 3.11
+            "version": LwcVersions.Lizmap_3_11,
+        }
+        self._layer_config["trace_axis"] = {
+            "plural": "trace_axis{}",
+            "type": InputType.List,
+            "header": tr("Axis"),
+            "items": TraceAxis,
+            "default": TraceAxis.Primary,
+            "graph_types": COMBINABLE_GRAPH_TYPES,
+            "tooltip": tr(
+                'For a "bar" or a "scatter" chart, the trace can be displayed on a secondary axis, '
+                "for values having another unit or another order of magnitude than the other traces."
+            ),
+            # The secondary axis is available since LWC 3.11
+            "version": LwcVersions.Lizmap_3_11,
+        }
+        self._layer_config["trace_axis_reversed"] = {
+            "plural": "trace_axis_reversed{}",
+            "type": InputType.CheckBox,
+            "header": tr("Reversed axis"),
+            "default": False,
+            "graph_types": COMBINABLE_GRAPH_TYPES,
+            "tooltip": tr(
+                "Reverse the value axis of the trace, the values increasing downwards: for example "
+                "bars hanging from the top of the chart for the rain, above a line for the temperature."
+            ),
+            # The reversed axis is available since LWC 3.11
+            "version": LwcVersions.Lizmap_3_11,
+        }
+        self._layer_config["trace_unit"] = {
+            "plural": "trace_unit{}",
+            "type": InputType.Text,
+            "header": tr("Unit"),
+            "default": "",
+            "graph_types": UNIT_GRAPH_TYPES,
+            "tooltip": tr(
+                'The unit of the values, for example "mm" or "°C", displayed when hovering the chart, '
+                "in the legend and in the title of the axis if the chart has some."
+            ),
+            # The unit is available since LWC 3.11
             "version": LwcVersions.Lizmap_3_11,
         }
         self._layer_config["color"] = {
