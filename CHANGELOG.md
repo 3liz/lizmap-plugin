@@ -11,6 +11,7 @@
 * Upload - Create a Lizmap repository from the plugin, with Lizmap Web Client 3.10
 * Lizmap Web Client 3.7 is now the minimum version supported
 * Add a search bar to find a setting in all panels, reusing the QGIS search from the layer properties
+* Layers - Exclude a layer from the single WMS request, with Lizmap Web Client 3.11 https://github.com/3liz/lizmap-web-client/issues/6631
 
 ## 5.2.0 - 2026-11-25
 

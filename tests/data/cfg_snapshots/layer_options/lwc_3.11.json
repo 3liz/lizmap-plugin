@@ -7,6 +7,7 @@
             "children_lizmap_features_table": false,
             "clientCacheExpiration": 300,
             "displayInLegend": "False",
+            "excludeFromSingleWMS": "False",
             "groupAsLayer": "False",
             "group_visibility": [
                 "group_a",
@@ -38,6 +39,7 @@
             "clientCacheExpiration": 300,
             "crs": "EPSG:4326",
             "displayInLegend": "True",
+            "excludeFromSingleWMS": "False",
             "extent": [
                 0,
                 0,
@@ -72,6 +74,7 @@
             "children_lizmap_features_table": false,
             "clientCacheExpiration": 300,
             "displayInLegend": "True",
+            "excludeFromSingleWMS": "False",
             "groupAsLayer": "True",
             "group_visibility": [],
             "id": "group_as_layer",
@@ -101,6 +104,7 @@
             "clientCacheExpiration": 600,
             "crs": "EPSG:4326",
             "displayInLegend": "True",
+            "excludeFromSingleWMS": "False",
             "extent": [
                 3.854,
                 43.5786,
@@ -137,6 +141,7 @@
             "clientCacheExpiration": 300,
             "crs": "EPSG:4326",
             "displayInLegend": "True",
+            "excludeFromSingleWMS": "False",
             "extent": [
                 0,
                 0,
@@ -171,6 +176,7 @@
             "children_lizmap_features_table": false,
             "crs": "OGC:CRS84",
             "displayInLegend": "True",
+            "excludeFromSingleWMS": "False",
             "extent": [
                 3.8485,
                 43.573100000000004,
@@ -205,6 +211,7 @@
             "clientCacheExpiration": 300,
             "crs": "",
             "displayInLegend": "True",
+            "excludeFromSingleWMS": "False",
             "extent": [
                 0,
                 0,

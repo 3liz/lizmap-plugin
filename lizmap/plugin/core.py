@@ -248,7 +248,6 @@ class Lizmap(
         ]
 
         self.layers_table = {}
-        # Connect single WMS checkbox to enable/disable the exclude basemaps option
         self.dlg.checkbox_wms_single_request_all_layers.toggled.connect(self.on_single_wms_toggled)
         self.on_single_wms_toggled(self.dlg.checkbox_wms_single_request_all_layers.isChecked())
 
@@ -1490,11 +1489,11 @@ class Lizmap(
         self.lwc_version_changed()
 
     def on_single_wms_toggled(self, checked: bool):
-        """
-        Enable or disable the exclude basemaps checkbox based on single WMS state.
-        The exclude option only makes sense when single WMS is enabled.
-        """
+        """Enable the options excluding layers from the single WMS only when it is used."""
         self.dlg.checkbox_exclude_basemaps_from_single_wms.setEnabled(checked)
+        self.dlg.cbExcludeFromSingleWMS.setEnabled(
+            checked and self._current_selected_item_in_config() is not None
+        )
 
     def reinit_default_properties(self):
         for key in self.layers_table:

@@ -209,6 +209,7 @@ def configure_lwc_versions(dlg: LizmapDialog) -> OrderedDict:
         dlg.combo_startup_right_dock,
         dlg.label_startup_bottom_dock,
         dlg.combo_startup_bottom_dock,
+        dlg.cbExcludeFromSingleWMS,
     ]
 
     return lwc_versions
