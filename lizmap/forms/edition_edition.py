@@ -45,10 +45,10 @@ class EditionLayerDialog(BaseEditionDialog, CLASS):
         self.config.add_layer_widget("deleteFeature", self.delete_feature)
         self.config.add_layer_widget("acl", self.allowed_groups)
         self.config.add_layer_widget("snap_layers", self.layers)
-        self.config.add_layer_widget("snap_vertices", self.snap_node)
+        self.config.add_layer_widget("snap_vertices", self.snap_end_points)
         self.config.add_layer_widget("snap_segments", self.snap_segments)
-        self.config.add_layer_widget("snap_intersections", self.snap_intersection)
-        self.config.add_layer_widget("snap_vertices_tolerance", self.vertices_tolerance)
+        self.config.add_layer_widget("snap_intersections", self.snap_intersections)
+        self.config.add_layer_widget("snap_vertices_tolerance", self.end_points_tolerance)
         self.config.add_layer_widget("snap_segments_tolerance", self.segments_tolerance)
         self.config.add_layer_widget("snap_intersections_tolerance", self.intersections_tolerance)
         self.config.add_layer_widget("snap_on_start", self.snap_on_start)
@@ -170,7 +170,9 @@ class EditionLayerDialog(BaseEditionDialog, CLASS):
             )
 
         has_snap = (
-            self.snap_node.isChecked() or self.snap_segments.isChecked() or self.snap_intersection.isChecked()
+            self.snap_end_points.isChecked()
+            or self.snap_segments.isChecked()
+            or self.snap_intersections.isChecked()
         )
         layers = self.layers.selection()
         if len(layers) == 0 and has_snap:

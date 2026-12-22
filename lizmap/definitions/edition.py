@@ -73,42 +73,45 @@ class EditionDefinitions(BaseDefinitions):
         }
         self._layer_config["snap_vertices"] = {
             "type": InputType.CheckBox,
-            "header": tr("Node"),
+            "header": tr("End points"),
             "default": False,
-            "tooltip": tr("If we should snap on vertices."),
+            "tooltip": tr("Snap to the points and to the end points of the lines."),
         }
         self._layer_config["snap_segments"] = {
             "type": InputType.CheckBox,
             "header": tr("Segments"),
             "default": False,
-            "tooltip": tr("If we should snap on segments."),
+            "tooltip": tr("Snap to the segments."),
         }
         self._layer_config["snap_intersections"] = {
             "type": InputType.CheckBox,
-            "header": tr("Intersections"),
+            "header": tr("Vertices and intersections"),
             "default": False,
-            "tooltip": tr("If we should snap on intersections."),
+            "tooltip": tr(
+                "Snap to all the vertices, and to the intersections of the segments with Lizmap Web Client 3.11 "
+                "or later."
+            ),
         }
         self._layer_config["snap_vertices_tolerance"] = {
             "type": InputType.SpinBox,
-            "header": tr("Vertices tolerance"),
+            "header": tr("End points tolerance"),
             "default": 10,
             "unit": " px",
-            "tooltip": tr("Snapping tolerance for vertices."),
+            "tooltip": tr("Snapping tolerance for the end points."),
         }
         self._layer_config["snap_segments_tolerance"] = {
             "type": InputType.SpinBox,
             "header": tr("Segments tolerance"),
             "default": 10,
             "unit": " px",
-            "tooltip": tr("Snapping tolerance for segments."),
+            "tooltip": tr("Snapping tolerance for the segments."),
         }
         self._layer_config["snap_intersections_tolerance"] = {
             "type": InputType.SpinBox,
-            "header": tr("Intersections tolerance"),
+            "header": tr("Vertices and intersections tolerance"),
             "default": 10,
             "unit": " px",
-            "tooltip": tr("Snapping tolerance for intersections."),
+            "tooltip": tr("Snapping tolerance for the vertices and the intersections."),
         }
         self._layer_config["snap_on_start"] = {
             "type": InputType.CheckBox,
