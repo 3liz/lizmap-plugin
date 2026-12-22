@@ -198,19 +198,19 @@
          </widget>
         </item>
         <item row="1" column="0">
-         <widget class="QCheckBox" name="snap_node">
+         <widget class="QCheckBox" name="snap_end_points">
           <property name="text">
-           <string>Vertices</string>
+           <string>End points</string>
           </property>
          </widget>
         </item>
         <item row="1" column="1">
-         <widget class="QSpinBox" name="vertices_tolerance"/>
+         <widget class="QSpinBox" name="end_points_tolerance"/>
         </item>
         <item row="3" column="0">
-         <widget class="QCheckBox" name="snap_intersection">
+         <widget class="QCheckBox" name="snap_intersections">
           <property name="text">
-           <string>Intersections</string>
+           <string>Vertices and intersections</string>
           </property>
          </widget>
         </item>
