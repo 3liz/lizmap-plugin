@@ -52,6 +52,7 @@ class EditionLayerDialog(BaseEditionDialog, CLASS):
         self.config.add_layer_widget("snap_segments_tolerance", self.segments_tolerance)
         self.config.add_layer_widget("snap_intersections_tolerance", self.intersections_tolerance)
         self.config.add_layer_widget("snap_on_start", self.snap_on_start)
+        self.config.add_layer_widget("column_comment_as_description", self.column_comment_as_description)
         self.config.add_layer_widget("provider", self.provider)
 
         self.config.add_layer_label("layerId", self.label_layer)
@@ -63,6 +64,7 @@ class EditionLayerDialog(BaseEditionDialog, CLASS):
         self.config.add_layer_label("acl", self.label_allowed_groups)
         self.config.add_layer_label("snap_layers", self.label_layers_snapping)
         self.config.add_layer_label("snap_on_start", self.label_snap_on_start)
+        self.config.add_layer_label("column_comment_as_description", self.label_column_comment_as_description)
         self.config.add_layer_label("provider", self.label_provider)
 
         self.layer.layerChanged.connect(self.layer_changed)
@@ -107,7 +109,12 @@ class EditionLayerDialog(BaseEditionDialog, CLASS):
 
     def layer_changed(self):
         layer = self.layer.currentLayer()
+        is_postgres = layer_provider(layer) == "postgres"
         self.provider.setText(layer_provider(layer))
+        self.column_comment_as_description.setVisible(is_postgres)
+        self.label_column_comment_as_description.setVisible(is_postgres)
+        if not is_postgres:
+            self.column_comment_as_description.setChecked(False)
 
         if not layer:
             return
