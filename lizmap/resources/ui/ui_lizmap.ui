@@ -71,7 +71,7 @@
          </property>
          <property name="styleSheet">
           <string notr="true">QListWidget{
-  background-color: rgb(69, 69, 69, 220);
+  background-color: rgba(69, 69, 69, 220);
   outline: 0;
 }
 QListWidget::item {
@@ -79,7 +79,7 @@ QListWidget::item {
   padding: 3px;
 }
 QListWidget::item::selected {
-  color: black;
+  color: palette(window-text);
   background-color:palette(Window);
     padding-right: 0px;
 }</string>
