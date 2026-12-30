@@ -282,6 +282,7 @@ class LizmapDialog(QDialog, FORM_CLASS):
             self.button_sql_action,
             self.label_action_issues,
             self.project,
+            self.current_server_groups,
         )
 
         self.button_refresh_thumbnail.setIcon(QIcon(QgsApplication.iconPath('mActionRefresh.svg')))
@@ -792,6 +793,11 @@ class LizmapDialog(QDialog, FORM_CLASS):
     def current_server_info(self, info: ServerComboData) -> Any:
         """ Return the current LWC server information from the server combobox. """
         return self.server_combo.currentData(info)
+
+    def current_server_groups(self) -> dict:
+        """ Return the ACL groups of the current server, empty if they are not available. """
+        metadata = self.current_server_info(ServerComboData.JsonMetadata.value) or {}
+        return (metadata.get('acl') or {}).get('groups') or {}
 
     def current_lwc_version(self, default_value: bool = True) -> LwcVersions | None:
         """ Return the current LWC version from the server combobox. """

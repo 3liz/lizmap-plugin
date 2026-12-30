@@ -31,7 +31,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
-from lizmap.actions.config import Action, ActionCallback, JsonScalar, validate_action
+from lizmap.actions.config import Action, ActionCallback, JsonScalar, split_acl_values, validate_action
 from lizmap.actions.definitions import (
     LWC_ICONS,
     ActionGeometry,
@@ -39,7 +39,9 @@ from lizmap.actions.definitions import (
     CallbackMethod,
     StyleKey,
 )
+from lizmap.dialogs.wizard_group import WizardGroupDialog
 from lizmap.toolbelt.i18n import tr
+from lizmap.toolbelt.resources import resources_path
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -107,6 +109,7 @@ class ActionEditionDialog(QDialog):
         project: QgsProject,
         action: Action | None = None,
         other_names: list[str] | None = None,
+        server_groups: dict | None = None,
     ):
         """Constructor.
 
@@ -114,9 +117,11 @@ class ActionEditionDialog(QDialog):
         :param project: The QGIS project, to list the layers.
         :param action: The action to edit, or None to create a new one.
         :param other_names: Names of the other actions in the file, the name must be unique.
+        :param server_groups: ACL groups of the current server, for the group wizard.
         """
         super().__init__(parent)
         self.project = project
+        self.server_groups = server_groups or {}
         self.other_names = other_names or []
         # Initial style values, kept as they are if the user does not change the color
         self._initial_style: dict[StyleKey, JsonScalar] = dict(action.style) if action else {}
@@ -204,6 +209,40 @@ class ActionEditionDialog(QDialog):
                 item.setCheckState(Qt.CheckState.Unchecked)
         form.addRow(tr("Layers"), self.layers)
 
+        # Restrictions, the action is available for everybody if both are empty
+        self.allowed_groups = QLineEdit(widget)
+        self.allowed_groups.setToolTip(
+            tr(
+                "Group IDs allowed to see and run the action, separated by commas. "
+                "A user must be in one of these groups, or in the allowed users. "
+                "If both are empty, the action is available for everybody. "
+                "Lizmap Web Client older than 3.11 ignores this restriction."
+            )
+        )
+        self.button_wizard_group = QPushButton(widget)
+        self.button_wizard_group.setIcon(QIcon(resources_path("icons", "user_group.svg")))
+        self.button_wizard_group.setEnabled(bool(self.server_groups))
+        self.button_wizard_group.setToolTip(
+            tr("Open the group wizard")
+            if self.server_groups
+            else tr("The groups of the current server are not available.")
+        )
+        self.button_wizard_group.clicked.connect(self.open_group_wizard)
+        groups_layout = QHBoxLayout()
+        groups_layout.addWidget(self.allowed_groups)
+        groups_layout.addWidget(self.button_wizard_group)
+        form.addRow(tr("Allowed groups"), groups_layout)
+
+        self.allowed_users = QLineEdit(widget)
+        self.allowed_users.setToolTip(
+            tr(
+                "User logins allowed to see and run the action, separated by commas. "
+                "They are added to the members of the allowed groups. "
+                "Lizmap Web Client older than 3.11 ignores this restriction."
+            )
+        )
+        form.addRow(tr("Allowed users"), self.allowed_users)
+
         self.geometry = QComboBox(widget)
         self.geometry.addItem(tr("No geometry"), None)
         for geometry in ActionGeometry:
@@ -230,6 +269,13 @@ class ActionEditionDialog(QDialog):
         form.addRow(tr("Confirmation"), self.confirm)
 
         return widget
+
+    def open_group_wizard(self):
+        """Open the wizard to select the allowed groups."""
+        helper = tr("Setting groups allowed to see and run the action.")
+        wizard = WizardGroupDialog(helper, self.allowed_groups.text(), self.server_groups)
+        if wizard.exec():
+            self.allowed_groups.setText(wizard.preview.text())
 
     def scope_changed(self):
         """Enable the layers and the geometry according to the scope."""
@@ -506,6 +552,8 @@ class ActionEditionDialog(QDialog):
         self.geometry.setCurrentIndex(max(0, self.geometry.findData(action.geometry)))
         self.icon.setCurrentText(action.icon)
         self.confirm.setText(action.confirm)
+        self.allowed_groups.setText(",".join(action.allowed_groups))
+        self.allowed_users.setText(",".join(action.allowed_users))
 
         for key, value in action.options.items():
             self.add_option(key, value)
@@ -549,6 +597,8 @@ class ActionEditionDialog(QDialog):
             options=self.current_options(),
             style=self.current_style(),
             callbacks=self.current_callbacks(),
+            allowed_groups=split_acl_values(self.allowed_groups.text()),
+            allowed_users=split_acl_values(self.allowed_users.text()),
         )
 
     def validation_errors(self) -> list[str]:

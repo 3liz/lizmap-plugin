@@ -40,6 +40,15 @@ class LegacyActionFormatError(ActionFormatError):
     """The action configuration file uses the format for Lizmap Web Client older than 3.7, not supported."""
 
 
+def split_acl_values(text: str) -> list[str]:
+    """Split a text into a list of group IDs or user logins.
+
+    :param text: The names, separated by commas.
+    :return: The names without surrounding spaces, empty ones are ignored.
+    """
+    return [name.strip() for name in text.split(",") if name.strip()]
+
+
 @dataclass
 class ActionCallback:
     """A method run by Lizmap Web Client after the action has returned some features."""
@@ -97,9 +106,33 @@ class Action:
     options: dict[str, JsonScalar] = field(default_factory=dict)
     style: dict[StyleKey, JsonScalar] = field(default_factory=dict)
     callbacks: list[ActionCallback] = field(default_factory=list)
+    # ACL group IDs and user logins allowed to see and run the action, everybody if both are empty
+    allowed_groups: list[str] = field(default_factory=list)
+    allowed_users: list[str] = field(default_factory=list)
     # Methods of the callbacks ignored while reading the file, because they are unknown by Lizmap Web Client.
     # They are not written back in the file.
     ignored_callbacks: list[str] = field(default_factory=list, compare=False)
+
+    @staticmethod
+    def _acl_from_json(data: dict[str, Any], key: str, action_name: str) -> list[str]:
+        """Read a list of group IDs or user logins.
+
+        Lizmap Web Client accepts a list, or a text separated by commas.
+
+        :param data: The JSON object of the action.
+        :param key: The JSON key.
+        :param action_name: The action name, for the error message.
+        :return: The names, empty if there is no restriction.
+        :raises ActionFormatError: If the value is neither a list nor a text.
+        """
+        value = data.get(key) or []
+        if isinstance(value, str):
+            return split_acl_values(value)
+        if not isinstance(value, list):
+            raise ActionFormatError(
+                tr("The property '{}' of the action '{}' must be a list.").format(key, action_name)
+            )
+        return [str(name).strip() for name in value if str(name).strip()]
 
     @classmethod
     def from_json(cls, data: Any) -> Action:
@@ -180,6 +213,8 @@ class Action:
             options=dict(options),
             style=known_style,
             callbacks=known_callbacks,
+            allowed_groups=cls._acl_from_json(data, "lizmap_user_groups", name),
+            allowed_users=cls._acl_from_json(data, "lizmap_user", name),
             ignored_callbacks=ignored_callbacks,
         )
 
@@ -208,6 +243,13 @@ class Action:
         data["icon"] = self.icon
         if self.confirm:
             data["confirm"] = self.confirm
+
+        # Restrictions, everybody is allowed if both are missing
+        if self.allowed_groups:
+            data["lizmap_user_groups"] = list(self.allowed_groups)
+        if self.allowed_users:
+            data["lizmap_user"] = list(self.allowed_users)
+
         data["options"] = dict(self.options)
 
         # Style keys are written in the order of the enum, for a stable file

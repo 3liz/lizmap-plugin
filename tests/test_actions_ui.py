@@ -15,6 +15,7 @@ from lizmap.actions.config import Action, ActionCallback, read_actions
 from lizmap.actions.definitions import ActionGeometry, ActionScope, CallbackMethod, StyleKey
 from lizmap.actions.edition_dialog import ActionEditionDialog, color_to_text, option_value_from_text
 from lizmap.actions.panel import ActionsPanel
+from lizmap.dialogs.wizard_group import WizardGroupDialog
 from lizmap.widgets.check_project import Checks, Error, TableCheck
 
 from .compat import TestCase
@@ -76,6 +77,8 @@ def complete_action(project: QgsProject) -> Action:
             StyleKey.StrokeWidth: 4,
         },
         callbacks=[ActionCallback(CallbackMethod.Zoom), ActionCallback(CallbackMethod.Redraw, roads)],
+        allowed_groups=["admins", "technicians"],
+        allowed_users=["cpayet", "jdupont"],
     )
 
 
@@ -156,6 +159,44 @@ class TestActionEditionDialog(TestCase):
         self.assertEqual(3, len(dialog.validation_errors()))
         self.assertTrue(dialog.error.isVisibleTo(dialog))
         self.assertNotEqual(ActionEditionDialog.DialogCode.Accepted, dialog.result())
+
+    def test_restrictions(self, project: QgsProject):
+        """Groups and users are separated by commas, the group wizard needs the groups of the server."""
+        dialog = ActionEditionDialog(None, project)
+        self.assertFalse(dialog.button_wizard_group.isEnabled())
+        self.assertListEqual([], dialog.action().allowed_groups)
+
+        dialog.allowed_groups.setText("admins, publishers,")
+        dialog.allowed_users.setText(" cpayet ")
+        self.assertListEqual(["admins", "publishers"], dialog.action().allowed_groups)
+        self.assertListEqual(["cpayet"], dialog.action().allowed_users)
+
+        dialog = ActionEditionDialog(None, project, server_groups={"admins": {"label": "Admins"}})
+        self.assertTrue(dialog.button_wizard_group.isEnabled())
+
+    def test_group_wizard(self, project: QgsProject, monkeypatch: pytest.MonkeyPatch):
+        """The groups are only changed if the wizard is accepted."""
+        groups = {"admins": {"label": "Admins"}, "publishers": {"label": "Publishers"}}
+        dialog = ActionEditionDialog(None, project, complete_action(project), server_groups=groups)
+
+        # Cancelled
+        monkeypatch.setattr(WizardGroupDialog, "exec", lambda _: False)
+        dialog.open_group_wizard()
+        self.assertListEqual(["admins", "technicians"], dialog.action().allowed_groups)
+
+        # Accepted with one more group, the group unknown by the server is kept
+        def select_all(wizard: WizardGroupDialog) -> bool:
+            """Select all the groups of the server.
+
+            :param wizard: The wizard.
+            :return: True, the wizard is accepted.
+            """
+            wizard.list.selectAll()
+            return True
+
+        monkeypatch.setattr(WizardGroupDialog, "exec", select_all)
+        dialog.open_group_wizard()
+        self.assertListEqual(["admins", "publishers", "technicians"], dialog.action().allowed_groups)
 
     def test_new_action(self, project: QgsProject):
         """A new action is built from the form."""

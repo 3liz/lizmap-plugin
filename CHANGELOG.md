@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Actions - Restrict an action to some groups or users, with Lizmap Web Client 3.11
 * Map interface - Choose the panels opened at startup, replacing the "Hide legend panel" checkbox, with Lizmap Web Client 3.11
 * Dataviz - Choose the type of each trace, to combine bars and lines in the same chart, with Lizmap Web Client 3.11
 * Dataviz - Give a name to each trace, displayed in the legend, with Lizmap Web Client 3.11

@@ -115,6 +115,31 @@ class TestActionsFile(TestCase):
         """No action if the file does not exist."""
         self.assertListEqual([], read_actions(tmp_path.joinpath("missing.qgs.action")))
 
+    def test_restrictions(self):
+        """The allowed groups and users are read from a list or a text, and written as a list."""
+        data = {"name": "buffer", "title": "Buffer", "scope": "project", "icon": "icon-star"}
+
+        # Same formats as Lizmap Web Client: a list, or a text separated by commas
+        restricted = {
+            "lizmap_user_groups": ["admins", " publishers ", ""],
+            "lizmap_user": "cpayet, jdupont",
+        }
+        action = Action.from_json({**data, **restricted})
+        self.assertListEqual(["admins", "publishers"], action.allowed_groups)
+        self.assertListEqual(["cpayet", "jdupont"], action.allowed_users)
+        self.assertListEqual(["admins", "publishers"], action.to_json()["lizmap_user_groups"])
+        self.assertListEqual(["cpayet", "jdupont"], action.to_json()["lizmap_user"])
+
+        # No restriction, the properties are not written
+        for empty in ({}, {"lizmap_user_groups": [], "lizmap_user": ""}, {"lizmap_user_groups": None}):
+            exported = Action.from_json({**data, **empty}).to_json()
+            self.assertNotIn("lizmap_user_groups", exported)
+            self.assertNotIn("lizmap_user", exported)
+
+        # A restriction which is not understood must not be silently removed
+        with self.assertRaises(ActionFormatError):
+            Action.from_json({**data, "lizmap_user_groups": {"admins": True}})
+
     def test_legacy_format(self):
         """The format for LWC < 3.7, an object with layer IDs as keys, is not supported."""
         content = json.dumps({PARENT_LAYER_ID: [{"name": "buffer", "title": "Buffer"}]})
