@@ -33,6 +33,7 @@ from lizmap.actions.sql_dialog import ActionSqlDialog
 from lizmap.toolbelt.i18n import tr
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
 __copyright__ = "Copyright 2026, 3Liz"
@@ -60,6 +61,7 @@ class ActionsPanel:
         sql_button: QAbstractButton,
         issues_label: QLabel,
         project: QgsProject | None = None,
+        server_groups: Callable[[], dict] | None = None,
     ):
         """Constructor.
 
@@ -74,12 +76,14 @@ class ActionsPanel:
         :param sql_button: The button to open the helper for the PostgreSQL functions.
         :param issues_label: The label displaying the errors and warnings.
         :param project: The QGIS project, the current one by default.
+        :param server_groups: The function returning the ACL groups of the current server.
         """
         self.parent = parent
         self.table = table
         self.issues_label = issues_label
         self.project = project or QgsProject.instance()
 
+        self.server_groups = server_groups
         self.path: Path | None = None
         self.actions: list[Action] = []
         # True if the actions have been changed by the user since the file has been read
@@ -297,7 +301,8 @@ class ActionsPanel:
         :param other_names: Names of the other actions.
         :return: The action from the dialog, or None if the user has cancelled.
         """
-        dialog = ActionEditionDialog(self.parent, self.project, action, other_names)
+        server_groups = self.server_groups() if self.server_groups else None
+        dialog = ActionEditionDialog(self.parent, self.project, action, other_names, server_groups)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return None
         return dialog.action()
